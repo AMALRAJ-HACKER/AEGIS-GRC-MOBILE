@@ -400,7 +400,8 @@ from frameworks f,
  ('DPDP-S8(4)','Technical and organisational measures','Implement appropriate technical and organisational measures for compliance (s.8(4))','Security','Privacy-by-design reviews, policies, access governance, training.'),
  ('DPDP-S8(5)','Reasonable security safeguards (Rule 6)','Encryption/masking/tokenisation, access control, logging and monitoring, backups and processor safeguards to prevent breach (Rule 6)','Security','Implement Rule 6 measures; retain logs to detect and investigate breaches. Penalty up to Rs 250 crore for failure.'),
  ('DPDP-S8(6)','Breach intimation to Board and Data Principals','Intimate each affected Data Principal and the Board without delay; detailed report to the Board within 72 hours (s.8(6), Rule 7)','Breach Notification','Breach playbook with templates for principals and Board. Penalty up to Rs 200 crore for failure to notify.'),
- ('DPDP-S8(7)','Inactivity-based erasure','Erase data when the purpose is no longer served; specified classes erase after the Third Schedule inactivity period with 48 hours prior notice (s.8(7)-(8), Rule 8)','Retention','Inactivity jobs per Third Schedule class; pre-erasure notice to the user.'),
+ ('DPDP-S8(7)','Erasure when purpose is served','Erase personal data, and have processors erase it, once consent is withdrawn or the specified purpose is no longer served, unless law requires retention (s.8(7))','Retention','Retention schedule per data category; automated purge jobs; processor deletion confirmations.'),
+ ('DPDP-S8(8)-TS','Third Schedule inactivity erasure','Large e-commerce, online gaming and social media fiduciaries erase data after the Third Schedule inactivity period, with 48 hours prior notice (s.8(8), Rule 8)','Retention','Inactivity jobs per Third Schedule class; pre-erasure notice to the user.'),
  ('DPDP-S8(9)','Published contact for queries','Publish business contact information of the DPO or a person able to answer Data Principal questions (s.8(9), Rule 9)','Accountability','Contact on website/app and in every response to a rights request.'),
  ('DPDP-S8(10)','Grievance redressal mechanism','Establish an effective grievance redressal mechanism (s.8(10), Rule 14)','Data Rights','Grievance channel; resolve within the period the Rules set (not exceeding 90 days).'),
  ('DPDP-S8-LOGS','Minimum retention of logs and processing records','Retain personal data, traffic data and logs of processing for at least one year for specified purposes (Rule 6/8, Seventh Schedule)','Retention','Retain processing logs for one year unless another law requires longer, then delete.'),
@@ -432,6 +433,13 @@ update framework_controls fc
  where fc.framework_id = f.id and f.slug = 'cert-in' and fc.control_id = 'CI-3'
    and fc.title like 'KYA%';
 
+-- The legacy CI-2 bundled clock sync into log retention; clock sync is now CI-4.
+update framework_controls fc
+   set description = 'Maintain logs of all ICT systems securely for a rolling period of 180 days (Direction v)'
+  from frameworks f
+ where fc.framework_id = f.id and f.slug = 'cert-in' and fc.control_id = 'CI-2'
+   and fc.description like 'Synchronise%';
+
 insert into framework_controls (framework_id, control_id, title, description, category, implementation_guidance)
 select f.id, c.control_id, c.title, c.description, c.category, c.guidance
 from frameworks f,
@@ -441,8 +449,7 @@ from frameworks f,
  ('CI-6','Act on CERT-In orders and information requests','Take action, provide information or assistance when CERT-In directs, in the format and timeline specified (Direction iv)','Governance','Process for receiving, logging and responding to CERT-In requests.'),
  ('CI-7','Logs kept within Indian jurisdiction','Maintain ICT system logs securely within Indian jurisdiction and provide them to CERT-In on request (Direction v)','Logging','Store a copy of required logs in an India region; documented retrieval procedure.'),
  ('CI-8','Subscriber records for DC/VPS/cloud/VPN providers','Data centres, VPS, cloud and VPN providers keep validated subscriber records for 5 years after cancellation (Direction vi)','Customer Records','Retain names, hire period, IPs allotted, registration email/IP/timestamp, purpose, address and ownership pattern. Applies only to these provider types.'),
- ('CI-9','KYC and transaction records for virtual asset providers','Virtual asset service providers, exchanges and custodian wallet providers keep KYC and transaction records for 5 years (Direction vii)','Customer Records','Applies only to virtual asset businesses; retain KYC and financial transaction records.'),
- ('CI-10','Incident response readiness for 6-hour reporting','Incident response process is able to detect, triage and report to CERT-In within 6 hours of noticing','Incident Reporting','24x7 monitoring, pre-filled reporting form, escalation tree; test in exercises.')
+ ('CI-9','KYC and transaction records for virtual asset providers','Virtual asset service providers, exchanges and custodian wallet providers keep KYC and transaction records for 5 years (Direction vii)','Customer Records','Applies only to virtual asset businesses; retain KYC and financial transaction records.')
 ) as c(control_id, title, description, category, guidance)
 where f.slug = 'cert-in'
 on conflict (framework_id, control_id) do nothing;
