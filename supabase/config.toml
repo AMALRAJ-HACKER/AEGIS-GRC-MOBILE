@@ -19,3 +19,7 @@ verify_jwt = false
 # The runner accepts the scheduler header or validates the user via auth.getUser.
 [functions.run-scheduled-scans]
 verify_jwt = false
+
+# Accepts the scheduler header (daily run) or validates the user via auth.getUser (manual scans).
+[functions.easy-checks]
+verify_jwt = false

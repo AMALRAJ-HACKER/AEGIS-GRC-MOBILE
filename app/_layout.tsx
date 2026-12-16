@@ -183,6 +183,7 @@ export default function RootLayout(){
                   <Stack.Screen name="audits" />
                   <Stack.Screen name="agents" />
                   <Stack.Screen name="pentest" />
+                  <Stack.Screen name="checks" />
                   <Stack.Screen name="simulator" />
                   <Stack.Screen name="reports" />
                   <Stack.Screen name="audit-log" />
