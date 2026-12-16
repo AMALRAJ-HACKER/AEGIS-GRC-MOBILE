@@ -6,6 +6,9 @@
 -- Numbered 0019 so it doesn't collide with either the web or mobile migration series.
 -- Safe to re-run.
 
+-- Resolve unqualified table names in public, whatever the SQL Editor's search_path is.
+set search_path = public, extensions;
+
 -- SOC 2 control referenced by the new checks that 0013 did not seed.
 insert into framework_controls (framework_id, control_id, title, description, category, implementation_guidance)
 select f.id, c.control_id, c.title, c.description, c.category, c.guidance

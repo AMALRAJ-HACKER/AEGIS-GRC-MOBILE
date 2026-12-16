@@ -13,6 +13,9 @@
 -- stops affecting the control.
 -- Requires 0013 (check engine) and 0019 (easy-setup checks). Safe to re-run.
 
+-- Resolve unqualified table names in public, whatever the SQL Editor's search_path is.
+set search_path = public, extensions;
+
 -- ---------------------------------------------------------------------------
 -- 1) Columns
 -- ---------------------------------------------------------------------------
