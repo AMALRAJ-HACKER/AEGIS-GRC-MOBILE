@@ -1,15 +1,22 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { ChevronRight, Info, Plus, Shield, X } from 'lucide-react-native';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useResponsive } from '@/lib/responsive';
-import { useTheme } from '@/theme/ThemeProvider';
+import {
+  colors as tokens,
+  fontFamilies,
+  radius,
+  spacing,
+  tabularNums,
+  touchTarget,
+  typography,
+} from '@/lib/design-tokens';
 import { fmtDate, riskStatusLabel, severityFromScore } from '@/lib/format';
-import { spacing } from '@/lib/design-tokens';
 import { LIKELIHOOD_HINTS, IMPACT_HINTS } from '@/components/risks/RiskForm';
-import { ChevronRightIcon } from '@/components/icons/ActionIcons';
 
 export type RiskItem = {
   id: string;
@@ -27,17 +34,16 @@ export type RiskItem = {
 };
 
 const zoneColor = (score: number) => {
-  if (score >= 17) return '#EF4444'; // Critical
-  if (score >= 10) return '#F97316'; // High
-  if (score >= 5) return '#F59E0B';  // Medium
-  return '#10B981';                  // Low
+  if (score >= 17) return tokens.crimson;
+  if (score >= 10) return tokens.amber;
+  if (score >= 5) return tokens.accent;
+  return tokens.emerald;
 };
 
 const riskCode = (id: string) => `RSK-${String(id).slice(0, 8).toUpperCase()}`;
 
 export function RiskMatrix({
   risks,
-  allRisksCount,
   onAddRisk,
   canAdd,
 }: {
@@ -47,15 +53,11 @@ export function RiskMatrix({
   canAdd?: boolean;
 }) {
   const r = useRouter();
-  const { colors, isDark } = useTheme();
   const { width, maxContent, hPad } = useResponsive();
-
   const [selectedCell, setSelectedCell] = useState<{ likelihood: number; impact: number } | null>(null);
 
-  // Active open risks
   const openRisks = risks.filter((k) => k.status !== 'closed');
 
-  // Severity counts
   const counts = {
     critical: openRisks.filter((k) => k.severity === 'critical').length,
     high: openRisks.filter((k) => k.severity === 'high').length,
@@ -63,21 +65,17 @@ export function RiskMatrix({
     low: openRisks.filter((k) => k.severity === 'low').length,
   };
 
-  // Cell risks getter
-  const getCellRisks = (lik: number, imp: number) => {
-    return openRisks.filter((k) => k.likelihood === lik && k.impact === imp);
-  };
+  const getCellRisks = (lik: number, imp: number) =>
+    openRisks.filter((k) => k.likelihood === lik && k.impact === imp);
 
-  // Mathematically responsive sizing
-  const availableWidth = Math.min(width, maxContent ?? width) - hPad * 2 - 24;
+  const availableWidth = Math.min(width, maxContent ?? width) - hPad * 2 - 32;
   const labelWidth = 24;
   const gridGap = 4;
-  const cellSize = Math.max(38, Math.min(62, Math.floor((availableWidth - labelWidth - gridGap * 4) / 5)));
+  const cellSize = Math.max(44, Math.min(60, Math.floor((availableWidth - labelWidth - gridGap * 4) / 5)));
 
   const selectedCellRisks = selectedCell
     ? getCellRisks(selectedCell.likelihood, selectedCell.impact)
     : [];
-
   const selectedScore = selectedCell ? selectedCell.likelihood * selectedCell.impact : 0;
   const selectedSeverity = selectedScore ? severityFromScore(selectedScore) : 'low';
 
@@ -86,278 +84,231 @@ export function RiskMatrix({
     .slice(0, 5);
 
   return (
-    <View style={{ gap: spacing.md }}>
-      {/* 5x5 Heatmap Matrix Card */}
-      <Card style={{ padding: 12, gap: 12 }}>
-        {/* Header */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+    <View style={{ gap: spacing.lg }}>
+      <Card style={{ padding: spacing.md, gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: colors.heading }}>
-              5×5 Risk Heatmap Matrix
-            </Text>
-            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>
-              Inherent Risk = Likelihood (1–5) × Impact (1–5)
+            <Text style={{ ...typography.h3, color: tokens.navy }}>5×5 Risk Matrix</Text>
+            <Text style={{ fontFamily: fontFamilies.sans, fontSize: 12, lineHeight: 16, color: tokens.inkMuted, marginTop: 2 }}>
+              Inherent risk = Likelihood (1–5) × Impact (1–5)
             </Text>
           </View>
-          <View
-            style={{
-              paddingHorizontal: 8,
-              paddingVertical: 3,
-              borderRadius: 999,
-              backgroundColor: isDark ? 'rgba(56,189,248,0.15)' : '#E0F2FE',
-            }}
-          >
-            <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#38BDF8' : '#0284C7' }}>
-              {openRisks.length} Open
-            </Text>
-          </View>
+          <Badge label={`${openRisks.length} open`} tone="info" />
         </View>
 
-        {/* 4 Severity Badges Row */}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            borderRadius: radius.control,
+            borderWidth: 1,
+            borderColor: tokens.line,
+            overflow: 'hidden',
+          }}
+        >
           {[
-            { label: 'Critical', range: '17–25', count: counts.critical, color: '#EF4444', bg: 'rgba(239,68,68,0.12)' },
-            { label: 'High', range: '10–16', count: counts.high, color: '#F97316', bg: 'rgba(249,115,22,0.12)' },
-            { label: 'Medium', range: '5–9', count: counts.medium, color: '#F59E0B', bg: 'rgba(245,158,11,0.12)' },
-            { label: 'Low', range: '1–4', count: counts.low, color: '#10B981', bg: 'rgba(16,185,129,0.12)' },
-          ].map((item) => (
+            { label: 'Critical', range: '17–25', count: counts.critical, color: tokens.crimson },
+            { label: 'High', range: '10–16', count: counts.high, color: tokens.amberText },
+            { label: 'Medium', range: '5–9', count: counts.medium, color: tokens.accent },
+            { label: 'Low', range: '1–4', count: counts.low, color: tokens.emerald },
+          ].map((item, idx) => (
             <View
               key={item.label}
               style={{
                 flex: 1,
-                paddingVertical: 6,
-                paddingHorizontal: 4,
-                borderRadius: 8,
-                backgroundColor: item.bg,
+                paddingVertical: spacing.sm,
+                paddingHorizontal: spacing.xs,
+                backgroundColor: tokens.surface,
+                borderRightWidth: idx < 3 ? 1 : 0,
+                borderColor: tokens.line,
                 alignItems: 'center',
-                justifyContent: 'center',
               }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '900', color: item.color }}>{item.count}</Text>
-              <Text style={{ fontSize: 10, fontWeight: '800', color: item.color }}>{item.label}</Text>
-              <Text style={{ fontSize: 8, color: colors.textMuted }}>{item.range}</Text>
+              <Text style={{ fontFamily: fontFamilies.displaySemiBold, fontSize: 18, color: item.color, ...tabularNums }}>
+                {item.count}
+              </Text>
+              <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: tokens.ink }}>
+                {item.label}
+              </Text>
+              <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: tokens.inkMuted, ...tabularNums }}>
+                {item.range}
+              </Text>
             </View>
           ))}
         </View>
 
-        {/* 5x5 Heatmap Grid */}
-        <View style={{ alignSelf: 'center', marginTop: 4 }}>
-          {/* Top axis banner: Likelihood */}
+        <View style={{ alignSelf: 'center', marginTop: spacing.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4, paddingLeft: labelWidth }}>
             <View style={{ flex: 1, alignItems: 'center' }}>
-              <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: colors.textMuted }}>
-                LIKELIHOOD ▶
-              </Text>
+              <Text style={{ ...typography.eyebrow, color: tokens.inkMuted }}>LIKELIHOOD</Text>
             </View>
           </View>
 
-          {/* Impact Rows (5 down to 1) */}
-          {[5, 4, 3, 2, 1].map((imp) => {
-            return (
-              <View key={imp} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: gridGap }}>
-                {/* Y-axis Label */}
-                <View style={{ width: labelWidth, paddingRight: 4, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{imp}</Text>
-                </View>
-
-                {/* 5 Likelihood Columns for this Impact */}
-                <View style={{ flexDirection: 'row', gap: gridGap }}>
-                  {[1, 2, 3, 4, 5].map((lik) => {
-                    const score = lik * imp;
-                    const cellRisks = getCellRisks(lik, imp);
-                    const hasRisks = cellRisks.length > 0;
-                    const isSelected =
-                      selectedCell?.likelihood === lik && selectedCell?.impact === imp;
-                    const baseColor = zoneColor(score);
-
-                    return (
-                      <Pressable
-                        key={lik}
-                        onPress={() => {
-                          if (isSelected) {
-                            setSelectedCell(null);
-                          } else {
-                            setSelectedCell({ likelihood: lik, impact: imp });
-                          }
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Likelihood ${lik}, Impact ${imp}, score ${score}, ${cellRisks.length} risks`}
-                        style={{
-                          width: cellSize,
-                          height: cellSize,
-                          borderRadius: 8,
-                          backgroundColor: hasRisks
-                            ? baseColor
-                            : isDark
-                            ? `${baseColor}22`
-                            : `${baseColor}18`,
-                          borderWidth: isSelected ? 2.5 : 1,
-                          borderColor: isSelected
-                            ? isDark
-                              ? '#38BDF8'
-                              : '#0284C7'
-                            : hasRisks
-                            ? baseColor
-                            : isDark
-                            ? 'rgba(255,255,255,0.06)'
-                            : 'rgba(0,0,0,0.05)',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          shadowColor: isSelected ? baseColor : 'transparent',
-                          shadowOpacity: isSelected ? 0.45 : 0,
-                          shadowRadius: 4,
-                          elevation: isSelected ? 4 : 0,
-                        }}
-                      >
-                        {hasRisks ? (
-                          <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-                            <Text
-                              style={{
-                                fontSize: 13,
-                                fontWeight: '900',
-                                color: '#FFFFFF',
-                                textShadowColor: 'rgba(0,0,0,0.4)',
-                                textShadowOffset: { width: 0, height: 1 },
-                                textShadowRadius: 2,
-                              }}
-                            >
-                              {cellRisks.length}
-                            </Text>
-                            <Text
-                              style={{
-                                fontSize: 8,
-                                fontWeight: '700',
-                                color: 'rgba(255,255,255,0.9)',
-                              }}
-                            >
-                              sc:{score}
-                            </Text>
-                          </View>
-                        ) : (
-                          <Text
-                            style={{
-                              fontSize: 10,
-                              fontWeight: '600',
-                              color: isDark ? 'rgba(255,255,255,0.32)' : 'rgba(0,0,0,0.26)',
-                            }}
-                          >
-                            {score}
-                          </Text>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </View>
+          {[5, 4, 3, 2, 1].map((imp) => (
+            <View key={imp} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: gridGap }}>
+              <View style={{ width: labelWidth, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: tokens.inkMuted, ...tabularNums }}>
+                  {imp}
+                </Text>
               </View>
-            );
-          })}
 
-          {/* X-axis Column numbers (1 to 5) */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-            <View style={{ width: labelWidth, alignItems: 'center' }}>
-              <Text style={{ fontSize: 9, fontWeight: '800', color: colors.textMuted }}>▲</Text>
+              <View style={{ flexDirection: 'row', gap: gridGap }}>
+                {[1, 2, 3, 4, 5].map((lik) => {
+                  const score = lik * imp;
+                  const cellRisks = getCellRisks(lik, imp);
+                  const hasRisks = cellRisks.length > 0;
+                  const isSelected = selectedCell?.likelihood === lik && selectedCell?.impact === imp;
+                  const baseColor = zoneColor(score);
+
+                  return (
+                    <Pressable
+                      key={lik}
+                      onPress={() => setSelectedCell(isSelected ? null : { likelihood: lik, impact: imp })}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Likelihood ${lik}, Impact ${imp}, score ${score}, ${cellRisks.length} risks`}
+                      style={{
+                        width: cellSize,
+                        height: cellSize,
+                        borderRadius: radius.control,
+                        backgroundColor: hasRisks ? baseColor : tokens.surfaceSubtle,
+                        borderWidth: isSelected ? 2 : 1,
+                        borderColor: isSelected ? tokens.navy : hasRisks ? baseColor : tokens.line,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {hasRisks ? (
+                        <Text
+                          style={{
+                            fontFamily: fontFamilies.monoSemiBold,
+                            fontSize: 14,
+                            color: tokens.white,
+                            ...tabularNums,
+                          }}
+                        >
+                          {cellRisks.length}
+                        </Text>
+                      ) : (
+                        <Text
+                          style={{
+                            fontFamily: fontFamilies.mono,
+                            fontSize: 12,
+                            color: tokens.inkMuted,
+                            ...tabularNums,
+                          }}
+                        >
+                          {score}
+                        </Text>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
+          ))}
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+            <View style={{ width: labelWidth }} />
             <View style={{ flexDirection: 'row', gap: gridGap }}>
               {[1, 2, 3, 4, 5].map((lik) => (
                 <View key={lik} style={{ width: cellSize, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{lik}</Text>
+                  <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: tokens.inkMuted, ...tabularNums }}>
+                    {lik}
+                  </Text>
                 </View>
               ))}
             </View>
           </View>
         </View>
 
-        {/* Axis Helper Legend */}
         <View
           style={{
-            backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : colors.surfaceAlt,
-            borderRadius: 8,
-            padding: 8,
+            backgroundColor: tokens.surfaceSubtle,
+            borderRadius: radius.control,
+            padding: spacing.sm,
             gap: 4,
           }}
         >
-          <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
-            ▲ Y-Axis (Impact): 1 Negligible · 2 Minor · 3 Moderate · 4 Major · 5 Catastrophic
+          <Text style={{ fontFamily: fontFamilies.sansMedium, fontSize: 12, lineHeight: 16, color: tokens.inkSecondary }}>
+            Impact (Y): 1 Negligible · 2 Minor · 3 Moderate · 4 Major · 5 Catastrophic
           </Text>
-          <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
-            ▶ X-Axis (Likelihood): 1 Rare · 2 Unlikely · 3 Possible · 4 Likely · 5 Certain
+          <Text style={{ fontFamily: fontFamilies.sansMedium, fontSize: 12, lineHeight: 16, color: tokens.inkSecondary }}>
+            Likelihood (X): 1 Rare · 2 Unlikely · 3 Possible · 4 Likely · 5 Certain
           </Text>
         </View>
 
-        {/* Selected cell notice */}
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingVertical: 8,
-            paddingHorizontal: 10,
-            borderRadius: 8,
-            backgroundColor: selectedCell ? (isDark ? 'rgba(56,189,248,0.1)' : '#F0F9FF') : colors.surfaceAlt,
+            paddingVertical: spacing.sm,
+            paddingHorizontal: spacing.md,
+            borderRadius: radius.control,
+            backgroundColor: selectedCell ? tokens.accentLight : tokens.canvas,
             borderWidth: 1,
-            borderColor: selectedCell ? (isDark ? 'rgba(56,189,248,0.3)' : '#BAE6FD') : colors.border,
+            borderColor: selectedCell ? tokens.accent : tokens.line,
+            minHeight: touchTarget.minSize,
           }}
         >
           {selectedCell ? (
-            <View style={{ flex: 1, paddingRight: 6 }}>
-              <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#38BDF8' : '#0369A1' }}>
-                CELL: L{selectedCell.likelihood} ({LIKELIHOOD_HINTS[selectedCell.likelihood - 1]}) × I{selectedCell.impact} ({IMPACT_HINTS[selectedCell.impact - 1]})
+            <View style={{ flex: 1, paddingRight: spacing.sm }}>
+              <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: tokens.accentDark }}>
+                Cell L{selectedCell.likelihood} ({LIKELIHOOD_HINTS[selectedCell.likelihood - 1]}) × I{selectedCell.impact} ({IMPACT_HINTS[selectedCell.impact - 1]})
               </Text>
-              <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>
-                Score: {selectedScore} ({selectedSeverity.toUpperCase()}) · {selectedCellRisks.length} {selectedCellRisks.length === 1 ? 'risk' : 'risks'}
+              <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: tokens.inkSecondary, marginTop: 2 }}>
+                Score {selectedScore} ({selectedSeverity.toUpperCase()}) · {selectedCellRisks.length} matching
               </Text>
             </View>
           ) : (
-            <Text style={{ fontSize: 11, color: colors.textMuted }}>
-              💡 Tap any cell in the heatmap to view its risks.
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+              <Info size={16} strokeWidth={1.75} color={tokens.inkMuted} />
+              <Text style={{ fontFamily: fontFamilies.sans, fontSize: 12, color: tokens.inkSecondary }}>
+                Tap any cell to filter risks at that score.
+              </Text>
+            </View>
           )}
 
           {selectedCell ? (
             <Pressable
               onPress={() => setSelectedCell(null)}
-              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear cell filter"
               style={{
-                paddingHorizontal: 8,
-                paddingVertical: 4,
-                borderRadius: 6,
-                backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#E2E8F0',
+                width: touchTarget.minSize,
+                height: touchTarget.minSize,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>Clear ✕</Text>
+              <X size={18} strokeWidth={1.75} color={tokens.navy} />
             </Pressable>
           ) : null}
         </View>
       </Card>
 
-      {/* Drill-down Risks List */}
       <View style={{ gap: spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 }}>
-          <Text style={{ fontSize: 15, fontWeight: '800', color: colors.heading }}>
-            {selectedCell
-              ? `Risks in Cell (L${selectedCell.likelihood} × I${selectedCell.impact})`
-              : 'Top Inherent Risks'}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ ...typography.h3, color: tokens.navy }}>
+            {selectedCell ? `Risks at L${selectedCell.likelihood} × I${selectedCell.impact}` : 'Top inherent risks'}
           </Text>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>
+          <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: tokens.inkMuted, ...tabularNums }}>
             {selectedCell ? `${selectedCellRisks.length} found` : `${topOpenRisks.length} of ${openRisks.length} open`}
           </Text>
         </View>
 
         {selectedCell && selectedCellRisks.length === 0 ? (
-          <Card style={{ padding: 20, alignItems: 'center', gap: 6 }}>
-            <Text style={{ fontSize: 24 }}>🛡️</Text>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: colors.heading }}>
-              No Risks in this Cell
-            </Text>
-            <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>
-              No active risks have Likelihood {selectedCell.likelihood} ({LIKELIHOOD_HINTS[selectedCell.likelihood - 1]}) and Impact {selectedCell.impact} ({IMPACT_HINTS[selectedCell.impact - 1]}).
+          <Card style={{ padding: spacing.xl, alignItems: 'center', gap: spacing.sm }}>
+            <Shield size={24} strokeWidth={1.75} color={tokens.navy} />
+            <Text style={{ ...typography.h3, color: tokens.navy }}>No risks in this cell</Text>
+            <Text style={{ ...typography.small, color: tokens.inkMuted, textAlign: 'center' }}>
+              No active risks match Likelihood {selectedCell.likelihood} and Impact {selectedCell.impact}.
             </Text>
             {canAdd && onAddRisk ? (
               <Button
-                title="+ Add Risk"
+                title="Add risk"
                 size="sm"
                 variant="secondary"
-                style={{ marginTop: 6 }}
+                icon={<Plus size={15} strokeWidth={1.75} color={tokens.navy} />}
                 onPress={onAddRisk}
               />
             ) : null}
@@ -367,69 +318,54 @@ export function RiskMatrix({
             <Pressable
               key={item.id}
               onPress={() => r.push(`/(tabs)/risks/${item.id}` as any)}
-              hitSlop={8}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ opacity: pressed ? 0.78 : 1 })}
             >
               <Card
                 style={{
-                  padding: 12,
-                  gap: 8,
-                  borderLeftWidth: 4,
+                  padding: spacing.md,
+                  gap: spacing.xs,
+                  borderLeftWidth: 3,
                   borderLeftColor: zoneColor(item.inherent_score),
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: colors.navy, letterSpacing: 0.6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
+                    <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: tokens.navy }}>
                       {riskCode(item.id)}
                     </Text>
                     <Badge
-                      label={item.severity.toUpperCase()}
+                      label={item.severity}
                       tone={
                         item.severity === 'critical'
                           ? 'critical'
                           : item.severity === 'high'
-                          ? 'warning'
-                          : item.severity === 'medium'
-                          ? 'info'
-                          : 'default'
+                            ? 'warning'
+                            : item.severity === 'medium'
+                              ? 'info'
+                              : 'default'
                       }
                     />
-                    <Text style={{ fontSize: 11, color: colors.textMuted }}>
-                      · {riskStatusLabel(item.status)}
+                    <Text style={{ fontFamily: fontFamilies.sans, fontSize: 12, color: tokens.inkMuted }}>
+                      {riskStatusLabel(item.status)}
                     </Text>
                   </View>
-
-                  <View
-                    style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 2,
-                      borderRadius: 6,
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: zoneColor(item.inherent_score) }}>
-                      Score {item.inherent_score}
-                    </Text>
-                  </View>
+                  <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: tokens.navy, ...tabularNums }}>
+                    Score {item.inherent_score}
+                  </Text>
                 </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text, flex: 1, paddingRight: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                  <Text style={{ ...typography.bodyMedium, color: tokens.ink, flex: 1 }} numberOfLines={1}>
                     {item.title}
                   </Text>
-                  <ChevronRightIcon color={colors.textMuted} size={16} />
+                  <ChevronRight size={16} strokeWidth={1.75} color={tokens.inkMuted} />
                 </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
-                  <Text style={{ fontSize: 11, color: colors.textMuted }}>
-                    {item.category ?? 'Uncategorised'} · Owner: {item.owner?.full_name ?? 'Unassigned'}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: colors.textMuted }}>
-                    L{item.likelihood} × I{item.impact}
-                    {item.residual_score ? ` → Residual ${item.residual_score}` : ''}
-                    {item.target_date ? ` · Due ${fmtDate(item.target_date)}` : ''}
-                  </Text>
-                </View>
+                <Text style={{ fontFamily: fontFamilies.sans, fontSize: 12, color: tokens.inkMuted }}>
+                  {item.category ?? 'Uncategorised'} · {item.owner?.full_name ?? 'Unassigned'}
+                  {item.target_date ? ` · Due ${fmtDate(item.target_date)}` : ''}
+                </Text>
               </Card>
             </Pressable>
           ))

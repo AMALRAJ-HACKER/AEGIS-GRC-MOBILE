@@ -7,23 +7,31 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   Alert,
-  StyleSheet,
+  Keyboard,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { Aurora } from '@/components/motion/Aurora';
+import {
+  AlertTriangle,
+  ArrowUp,
+  ArrowUpRight,
+  BarChart3,
+  Check,
+  Copy,
+  FolderCheck,
+  Globe,
+  Plus,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { MorphIcon } from '@/components/motion/MorphIcon';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useResponsive } from '@/lib/responsive';
 import { useCurrentOrg } from '@/hooks/useOrg';
+import { AI_UNAVAILABLE } from '@/lib/taskMessages';
 import { askAI, createTask } from '@/services/api';
-import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/lib/design-tokens';
-import { TabIcon } from '@/components/icons/TabIcon';
-import { CheckIcon, ArrowRightIcon } from '@/components/icons/ActionIcons';
+import { colors, elevation, fontFamilies, radius, spacing, touchTarget, typography } from '@/lib/design-tokens';
 
 type AIContext = 'general' | 'frameworks' | 'risks' | 'evidence';
 
@@ -32,15 +40,15 @@ interface Msg {
   role: 'user' | 'assistant';
   text: string;
   sources?: string[];
-  isDemo?: boolean;
+  canCreateTask?: boolean;
   createdAt: Date;
 }
 
-const CONTEXTS: Array<{ key: AIContext; label: string; icon: string }> = [
-  { key: 'general', label: 'General', icon: '🌐' },
-  { key: 'frameworks', label: 'Frameworks', icon: '📊' },
-  { key: 'risks', label: 'Risks', icon: '⚠️' },
-  { key: 'evidence', label: 'Evidence', icon: '📁' },
+const CONTEXTS: Array<{ key: AIContext; label: string; Icon: LucideIcon }> = [
+  { key: 'general', label: 'General', Icon: Globe },
+  { key: 'frameworks', label: 'Frameworks', Icon: BarChart3 },
+  { key: 'risks', label: 'Risks', Icon: AlertTriangle },
+  { key: 'evidence', label: 'Evidence', Icon: FolderCheck },
 ];
 
 const PROMPTS_BY_CONTEXT: Record<AIContext, string[]> = {
@@ -74,7 +82,6 @@ export default function AI() {
   const r = useRouter();
   const params = useLocalSearchParams<{ context?: string }>();
   const { data: org } = useCurrentOrg();
-  const { colors, isDark } = useTheme();
   const { topInset, bottomInset, hPad, maxContent } = useResponsive();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -88,6 +95,18 @@ export default function AI() {
   const [loading, setLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const [messages, setMessages] = useState<Msg[]>([
     {
@@ -123,19 +142,17 @@ export default function AI() {
         role: 'assistant',
         text: res.answer,
         sources: res.sources,
-        isDemo: res.is_demo,
+        canCreateTask: true,
         createdAt: new Date(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
-    } catch (e: any) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
           id: `error-${Date.now()}`,
           role: 'assistant',
-          text: `I encountered an issue analyzing your workspace: ${e?.message ?? 'Please try again in a moment.'}`,
-          sources: [],
-          isDemo: true,
+          text: AI_UNAVAILABLE,
           createdAt: new Date(),
         },
       ]);
@@ -155,12 +172,13 @@ export default function AI() {
     }
   };
 
-  const exportAsTask = async (text: string, id: string) => {
-    if (!org?.orgId || !org?.userId) return;
+  const exportAsTask = async (message: Msg) => {
+    if (!message.canCreateTask || !org?.orgId || !org?.userId || exportingId) return;
+    const { text, id } = message;
     setExportingId(id);
     try {
       const title = text.slice(0, 60).replace(/\n/g, ' ').trim() + (text.length > 60 ? '…' : '');
-      const created = await createTask(org.orgId, org.userId, {
+      await createTask(org.orgId, org.userId, {
         title: `AI Action: ${title}`,
         description: text,
         priority: 'medium',
@@ -196,145 +214,141 @@ export default function AI() {
   const currentPrompts = PROMPTS_BY_CONTEXT[context] ?? PROMPTS_BY_CONTEXT.general;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Aurora />
-
-      {/* Top Header Card */}
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <View
         style={{
-          paddingTop: topInset + 6,
-          paddingBottom: 10,
+          paddingTop: topInset + spacing.sm,
+          paddingBottom: spacing.md,
           paddingHorizontal: hPad,
-          backgroundColor: isDark ? 'rgba(15,23,42,0.92)' : colors.navy,
+          backgroundColor: colors.surface,
           borderBottomWidth: 1,
-          borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)',
-          gap: 8,
+          borderBottomColor: colors.line,
+          gap: spacing.sm,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
             <View
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 999,
-                backgroundColor: 'rgba(255,255,255,0.15)',
+                width: 36,
+                height: 36,
+                borderRadius: radius.control,
+                backgroundColor: colors.navyLight,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <TabIcon name="ai" color="#8FB2FB" size={18} />
+              <Sparkles size={18} strokeWidth={1.75} color={colors.navy} />
             </View>
-            <View>
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 18 }}>
-                AI Compliance Assistant
+            <View style={{ flex: 1 }}>
+              <Text style={{ ...typography.h2, color: colors.navy }} numberOfLines={1}>
+                AI Assistant
               </Text>
-              <Text style={{ color: '#94A3B8', fontSize: 11 }}>
-                Real-time workspace guidance & gap analysis
+              <Text style={{ fontFamily: fontFamilies.sans, fontSize: 12, color: colors.inkMuted }} numberOfLines={1}>
+                Workspace compliance guidance & gap analysis
               </Text>
             </View>
           </View>
 
           <Pressable
             onPress={resetChat}
-            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="New chat conversation"
-            style={{
+            style={({ pressed }) => ({
+              minHeight: touchTarget.minSize,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.control,
+              borderWidth: 1,
+              borderColor: colors.line,
+              backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 4,
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              paddingHorizontal: 10,
-              paddingVertical: 6,
-              borderRadius: 999,
-            }}
+              gap: spacing.xs,
+            })}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>+ New Chat</Text>
+            <Plus size={15} strokeWidth={1.75} color={colors.navy} />
+            <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 13, color: colors.navy }}>New chat</Text>
           </Pressable>
         </View>
 
-        {/* Context Selector Bar */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ color: '#94A3B8', fontSize: 11, fontWeight: '700' }}>Context:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-            {CONTEXTS.map((c) => {
-              const active = context === c.key;
-              return (
-                <Pressable
-                  key={c.key}
-                  onPress={() => setContext(c.key)}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+          {CONTEXTS.map((c) => {
+            const active = context === c.key;
+            const Icon = c.Icon;
+            return (
+              <Pressable
+                key={c.key}
+                onPress={() => setContext(c.key)}
+                style={{
+                  minHeight: touchTarget.minSize,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.xs,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radius.control,
+                  borderWidth: 1,
+                  borderColor: active ? colors.accent : colors.line,
+                  backgroundColor: active ? colors.accentLight : colors.surface,
+                }}
+              >
+                <Icon size={15} strokeWidth={1.75} color={active ? colors.accentDark : colors.inkMuted} />
+                <Text
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingHorizontal: 10,
-                    paddingVertical: 4,
-                    borderRadius: 999,
-                    backgroundColor: active ? (isDark ? '#38BDF8' : '#8FB2FB') : 'rgba(255,255,255,0.12)',
+                    fontFamily: active ? fontFamilies.sansSemiBold : fontFamilies.sansMedium,
+                    fontSize: 13,
+                    color: active ? colors.accentDark : colors.inkSecondary,
                   }}
                 >
-                  <Text style={{ fontSize: 11 }}>{c.icon}</Text>
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: active ? '800' : '600',
-                      color: active ? '#0A1931' : '#FFFFFF',
-                    }}
-                  >
-                    {c.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+                  {c.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
-        <Text style={{ color: '#94A3B8', fontSize: 10, fontStyle: 'italic' }}>
-          ⚠ AI outputs are advisory and must be reviewed by a qualified compliance professional.
+        <Text style={{ fontFamily: fontFamilies.sans, fontSize: 12, color: colors.inkMuted }}>
+          Advisory responses are grounded in workspace scope and require compliance sign-off.
         </Text>
       </View>
 
-      {/* Main Chat Flow with Keyboard Avoidance */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
           ref={scrollRef}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
-            paddingTop: 12,
-            paddingBottom: 24,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.xl,
             paddingHorizontal: hPad,
-            gap: 14,
+            gap: spacing.md,
             width: '100%',
             maxWidth: maxContent ?? 760,
             alignSelf: 'center',
           }}
         >
-          {/* Quick Prompt Suggestions */}
-          <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 0.6, color: colors.textMuted }}>
-              SUGGESTED QUESTIONS ({context.toUpperCase()})
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ ...typography.eyebrow, color: colors.inkMuted }}>
+              SUGGESTED PROMPTS ({context.toUpperCase()})
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
               {currentPrompts.map((p) => (
                 <Pressable
                   key={p}
                   onPress={() => send(p)}
-                  style={{
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.surfaceAlt,
+                  style={({ pressed }) => ({
+                    minHeight: touchTarget.minSize,
+                    justifyContent: 'center',
+                    backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
                     borderWidth: 1,
-                    borderColor: isDark ? 'rgba(255,255,255,0.1)' : colors.border,
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    borderRadius: 999,
-                  }}
+                    borderColor: colors.line,
+                    paddingHorizontal: spacing.md,
+                    borderRadius: radius.control,
+                  })}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#38BDF8' : colors.heading }}>
+                  <Text style={{ fontFamily: fontFamilies.sansMedium, fontSize: 13, color: colors.navy }}>
                     {p}
                   </Text>
                 </Pressable>
@@ -342,7 +356,6 @@ export default function AI() {
             </ScrollView>
           </View>
 
-          {/* Conversation Messages */}
           {messages.map((m) => {
             const isUser = m.role === 'user';
             return (
@@ -351,82 +364,58 @@ export default function AI() {
                 style={{
                   alignSelf: isUser ? 'flex-end' : 'flex-start',
                   maxWidth: '88%',
-                  gap: 4,
+                  gap: spacing.xs,
                 }}
               >
-                {/* Assistant Label / Avatar */}
                 {!isUser ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                    <View
-                      style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 999,
-                        backgroundColor: isDark ? '#1E293B' : colors.navy,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <TabIcon name="ai" color="#8FB2FB" size={12} />
-                    </View>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: colors.heading }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                    <Sparkles size={14} strokeWidth={1.75} color={colors.accent} />
+                    <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: colors.navy }}>
                       AEGIS AI
                     </Text>
                   </View>
                 ) : null}
 
-                {/* Message Bubble */}
                 <View
                   style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 12,
-                    borderRadius: 16,
-                    borderTopLeftRadius: !isUser ? 4 : 16,
-                    borderTopRightRadius: isUser ? 4 : 16,
-                    backgroundColor: isUser
-                      ? isDark
-                        ? '#0284C7'
-                        : colors.navy
-                      : isDark
-                      ? colors.surface
-                      : '#FFFFFF',
-                    borderWidth: !isUser ? 1 : 0,
-                    borderColor: isDark ? 'rgba(255,255,255,0.08)' : colors.border,
-                    shadowColor: '#000',
-                    shadowOpacity: isDark ? 0.2 : 0.04,
-                    shadowRadius: 3,
-                    elevation: 1,
-                    gap: 6,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.md,
+                    borderRadius: radius.card,
+                    backgroundColor: isUser ? colors.navy : colors.surface,
+                    borderWidth: 1,
+                    borderColor: isUser ? colors.navy : colors.line,
+                    gap: spacing.xs,
+                    ...elevation.card,
                   }}
                 >
                   <Text
                     style={{
+                      fontFamily: fontFamilies.sans,
                       fontSize: 14,
                       lineHeight: 22,
-                      color: isUser ? '#FFFFFF' : colors.text,
+                      color: isUser ? colors.white : colors.ink,
                     }}
                   >
                     {m.text}
                   </Text>
 
-                  {/* Sources tag list */}
                   {m.sources?.length ? (
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs }}>
                       {m.sources.map((s) => (
                         <View
                           key={s}
                           style={{
-                            paddingHorizontal: 6,
+                            paddingHorizontal: spacing.sm,
                             paddingVertical: 2,
-                            borderRadius: 4,
-                            backgroundColor: isUser ? 'rgba(255,255,255,0.2)' : colors.surfaceAlt,
+                            borderRadius: radius.sm,
+                            backgroundColor: isUser ? colors.navyDark : colors.surfaceSubtle,
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 9,
-                              fontWeight: '700',
-                              color: isUser ? '#FFFFFF' : colors.textMuted,
+                              fontFamily: fontFamilies.mono,
+                              fontSize: 12,
+                              color: isUser ? colors.white : colors.inkSecondary,
                             }}
                           >
                             Source: {s}
@@ -436,51 +425,35 @@ export default function AI() {
                     </View>
                   ) : null}
 
-                  {m.isDemo ? (
-                    <View
-                      style={{
-                        paddingHorizontal: 6,
-                        paddingVertical: 2,
-                        borderRadius: 4,
-                        backgroundColor: 'rgba(245,158,11,0.15)',
-                        alignSelf: 'flex-start',
-                      }}
-                    >
-                      <Text style={{ fontSize: 9, fontWeight: '800', color: '#D97706' }}>
-                        DEMO SIMULATION
-                      </Text>
-                    </View>
-                  ) : null}
                 </View>
 
-                {/* Assistant Message Actions (Copy & Export) */}
-                {!isUser && m.id !== 'welcome' ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4, marginTop: 2 }}>
+                {m.canCreateTask ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                     <Pressable
                       onPress={() => handleCopy(m.text, m.id)}
-                      hitSlop={8}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                      style={{ minHeight: touchTarget.minSize, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
                     >
-                      {copiedId === m.id ? (
-                        <>
-                          <CheckIcon color={colors.teal} size={12} />
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.teal }}>Copied!</Text>
-                        </>
-                      ) : (
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#38BDF8' : '#0369A1' }}>
-                          📋 Copy
-                        </Text>
-                      )}
+                      <MorphIcon
+                        active={copiedId === m.id}
+                        icon={Copy}
+                        activeIcon={Check}
+                        size={15}
+                        color={colors.accent}
+                        activeColor={colors.emerald}
+                      />
+                      <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: copiedId === m.id ? colors.emerald : colors.accent }}>
+                        {copiedId === m.id ? 'Copied' : 'Copy'}
+                      </Text>
                     </Pressable>
 
                     <Pressable
-                      onPress={() => exportAsTask(m.text, m.id)}
-                      hitSlop={8}
-                      disabled={exportingId === m.id}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                      onPress={() => exportAsTask(m)}
+                      disabled={!!exportingId}
+                      style={{ minHeight: touchTarget.minSize, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#38BDF8' : '#0369A1' }}>
-                        {exportingId === m.id ? 'Creating Task…' : '⬆ Export as Task'}
+                      <ArrowUpRight size={15} strokeWidth={1.75} color={colors.accent} />
+                      <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: colors.accent }}>
+                        {exportingId === m.id ? 'Creating task…' : 'Create task'}
                       </Text>
                     </Pressable>
                   </View>
@@ -489,89 +462,89 @@ export default function AI() {
             );
           })}
 
-          {/* Thinking / Analyzing Indicator */}
           {loading ? (
             <View
               style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 10,
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-                borderRadius: 14,
-                backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                padding: spacing.md,
+                borderRadius: radius.card,
+                backgroundColor: colors.surface,
                 borderWidth: 1,
-                borderColor: colors.border,
-                alignSelf: 'flex-start',
+                borderColor: colors.line,
+                width: '78%',
+                gap: spacing.xs,
               }}
             >
-              <ActivityIndicator size="small" color={isDark ? '#38BDF8' : colors.navy} />
-              <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>
-                AEGIS AI is analyzing workspace data…
+              <Skeleton width="65%" height={14} />
+              <Skeleton width="90%" height={14} />
+              <Text style={{ fontFamily: fontFamilies.sans, fontSize: 12, color: colors.inkMuted, marginTop: 2 }}>
+                Reviewing workspace posture…
               </Text>
             </View>
           ) : null}
         </ScrollView>
 
-        {/* Bottom Message Input Bar */}
         <View
           style={{
             paddingHorizontal: hPad,
-            paddingTop: 8,
-            paddingBottom: Math.max(bottomInset + 76, 92),
-            backgroundColor: isDark ? 'rgba(15,23,42,0.95)' : '#FFFFFF',
+            paddingTop: spacing.sm,
+            paddingBottom: keyboardVisible ? Math.max(bottomInset, 8) : Math.max(bottomInset + 12, 16),
+            backgroundColor: colors.surface,
             borderTopWidth: 1,
-            borderTopColor: colors.border,
+            borderTopColor: colors.line,
             width: '100%',
             maxWidth: maxContent ?? 760,
             alignSelf: 'center',
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              gap: spacing.sm,
+              padding: spacing.xs,
+              borderRadius: radius.card,
+              borderWidth: 1,
+              borderColor: colors.line,
+              backgroundColor: colors.canvas,
+            }}
+          >
             <TextInput
               value={input}
               onChangeText={setInput}
               placeholder={`Ask about ${context}…`}
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor={colors.inkMuted}
               multiline
               maxLength={1000}
+              textAlignVertical="top"
+              editable={!loading}
               style={{
                 flex: 1,
-                minHeight: 40,
-                maxHeight: 90,
-                paddingHorizontal: 12,
-                paddingTop: 10,
-                paddingBottom: 10,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.surfaceAlt,
-                fontSize: 14,
-                color: colors.text,
+                minHeight: touchTarget.minSize,
+                maxHeight: 120,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                fontFamily: fontFamilies.sans,
+                fontSize: 15,
+                lineHeight: 21,
+                color: colors.ink,
               }}
             />
 
             <Pressable
               onPress={() => send()}
               disabled={loading || !input.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
               style={{
-                height: 40,
-                paddingHorizontal: 16,
-                borderRadius: 12,
-                backgroundColor: input.trim() && !loading ? (isDark ? '#38BDF8' : colors.navy) : colors.surfaceAlt,
+                width: touchTarget.minSize,
+                height: touchTarget.minSize,
+                borderRadius: radius.control,
+                backgroundColor: loading || !input.trim() ? colors.surfaceSubtle : colors.accent,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: '800',
-                  color: input.trim() && !loading ? (isDark ? '#0A1931' : '#FFFFFF') : colors.textMuted,
-                }}
-              >
-                Send
-              </Text>
+              <ArrowUp size={18} strokeWidth={1.75} color={loading || !input.trim() ? colors.inkMuted : colors.white} />
             </Pressable>
           </View>
         </View>

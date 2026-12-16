@@ -2,17 +2,19 @@ import { useState } from 'react';
 import { View, Text, FlatList, Pressable, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft, ClipboardList, Plus } from 'lucide-react-native';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Aurora } from '@/components/motion/Aurora';
-import { SkeletonList } from '@/components/motion/Pulse';
+import { ListSkeleton } from '@/components/ui/Skeleton';
+import { AnimatedNumber } from '@/components/motion/AnimatedNumber';
+import { TabIndicator } from '@/components/motion/TabIndicator';
 import { useResponsive } from '@/lib/responsive';
 import { useCurrentOrg } from '@/hooks/useOrg';
 import { fetchAudits, type AuditRow } from '@/services/api';
 import { fmtDate } from '@/lib/format';
-import { colors, spacing, radius } from '@/lib/design-tokens';
+import { colors, fontFamilies, spacing, radius, tabularNums, touchTarget, typography } from '@/lib/design-tokens';
 
 type Filter = 'all' | AuditRow['status'];
 
@@ -68,10 +70,10 @@ function Stat({ label, value, accent }: { label: string; value: number; accent?:
         gap: 2,
       }}
     >
-      <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.4 }} numberOfLines={1}>
+      <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: colors.inkMuted, letterSpacing: 0.4 }} numberOfLines={1}>
         {label}
       </Text>
-      <Text style={{ fontSize: 21, fontWeight: '800', color: accent ?? colors.navy }}>{value}</Text>
+      <AnimatedNumber value={value} style={{ fontFamily: fontFamilies.displayMedium, fontSize: 22, color: accent ?? colors.navy }} />
     </View>
   );
 }
@@ -99,7 +101,7 @@ export default function Audits() {
   const countFor = (key: Filter) => (key === 'all' ? all.length : all.filter((a) => a.status === key).length);
 
   return (
-    <Screen loading={isLoading} aurora>
+    <Screen loading={isLoading}>
       <FlatList
         data={visible}
         keyExtractor={(item) => item.id}
@@ -119,67 +121,49 @@ export default function Audits() {
         ListHeaderComponent={
           <View style={{ gap: 10, paddingBottom: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <Pressable onPress={() => r.back()} hitSlop={10}>
-                <Text style={{ color: colors.navy, fontWeight: '700', fontSize: 13 }}>‹ Back</Text>
+              <Pressable onPress={() => r.back()} style={{ minHeight: touchTarget.minSize, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <ChevronLeft size={18} strokeWidth={1.75} color={colors.navy} />
+                <Text style={{ color: colors.navy, fontFamily: fontFamilies.sansSemiBold, fontSize: 14 }}>Back</Text>
               </Pressable>
               <View style={{ flex: 1, minWidth: 0 }} />
-              <Button title="+ New Audit" onPress={() => r.push('/audits/new')} />
+              <Button title="New audit" size="sm" icon={<Plus size={15} strokeWidth={1.75} color={colors.white} />} onPress={() => r.push('/audits/new')} />
             </View>
 
-            <Text style={{ fontSize: 24, fontWeight: '800', color: colors.navy }}>Audits</Text>
-            <Text style={{ fontSize: 13, color: colors.textMuted, lineHeight: 19 }}>
+            <Text style={{ ...typography.h1, color: colors.navy }}>Audits</Text>
+            <Text style={{ ...typography.small, color: colors.inkSecondary }}>
               Plan internal and external audits, track progress, and capture findings.
             </Text>
 
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Stat label="TOTAL" value={all.length} />
               <Stat label="PLANNED" value={planned} accent={colors.navy} />
-              <Stat label="ACTIVE" value={active} accent={colors.amber} />
-              <Stat label="FINDINGS" value={openFindings} accent={openFindings ? colors.red : colors.textMuted} />
+              <Stat label="ACTIVE" value={active} accent={colors.amberText} />
+              <Stat label="FINDINGS" value={openFindings} accent={openFindings ? colors.crimson : colors.inkMuted} />
             </View>
 
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {FILTERS.map((f) => {
-                const activeChip = filter === f.key;
-                const count = countFor(f.key);
-                return (
-                  <Pressable
-                    key={f.key}
-                    onPress={() => setFilter(f.key)}
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: activeChip ? colors.navy : colors.border,
-                      backgroundColor: activeChip ? colors.navy : colors.white,
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: activeChip ? 'white' : colors.textMuted }}>
-                      {f.label} {count}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <TabIndicator
+              activeKey={filter}
+              onChange={(k) => setFilter(k as Filter)}
+              items={FILTERS.map((f) => ({ key: f.key, label: f.label, count: countFor(f.key) }))}
+            />
           </View>
         }
         ListEmptyComponent={
           isLoading ? (
-            <SkeletonList rows={4} />
+            <ListSkeleton rows={4} />
           ) : all.length === 0 ? (
             <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 32 }}>
-              <Text style={{ fontSize: 32 }}>📋</Text>
-              <Text style={{ fontWeight: '700', fontSize: 16 }}>No audits yet</Text>
-              <Text style={{ color: colors.textMuted, textAlign: 'center', lineHeight: 19 }}>
+              <ClipboardList size={28} strokeWidth={1.75} color={colors.navy} />
+              <Text style={{ ...typography.h3, color: colors.navy }}>No audits yet</Text>
+              <Text style={{ color: colors.inkMuted, textAlign: 'center', lineHeight: 19, fontSize: 13 }}>
                 Create an audit to define scope, track progress, and record findings with corrective actions.
               </Text>
-              <Button title="New Audit" onPress={() => r.push('/audits/new')} />
+              <Button title="New audit" onPress={() => r.push('/audits/new')} />
             </Card>
           ) : (
             <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
-              <Text style={{ fontWeight: '700' }}>No {filterLabel.toLowerCase()} audits</Text>
-              <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center' }}>
+              <Text style={{ ...typography.h3, color: colors.navy }}>No {filterLabel.toLowerCase()} audits</Text>
+              <Text style={{ color: colors.inkMuted, fontSize: 13, textAlign: 'center' }}>
                 Try another status filter.
               </Text>
               <Button title="Show all" variant="secondary" onPress={() => setFilter('all')} />
@@ -199,12 +183,12 @@ export default function Audits() {
             <Pressable onPress={() => r.push(`/audits/${item.id}`)}>
               <Card style={{ gap: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-                  <Text style={{ flex: 1, fontWeight: '700', fontSize: 15, color: colors.text }}>{item.title}</Text>
+                  <Text style={{ flex: 1, fontFamily: fontFamilies.sansSemiBold, fontSize: 15, color: colors.navy }}>{item.title}</Text>
                   <Badge label={STATUS_LABEL[item.status] ?? 'Unknown'} tone={statusTone(item.status)} />
                 </View>
 
                 {item.scope ? (
-                  <Text style={{ fontSize: 12, color: colors.textMuted, lineHeight: 17 }} numberOfLines={2}>
+                  <Text style={{ fontSize: 13, color: colors.inkSecondary, lineHeight: 18 }} numberOfLines={2}>
                     {item.scope}
                   </Text>
                 ) : null}
@@ -212,18 +196,19 @@ export default function Audits() {
                 <ProgressBar pct={pct} />
 
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 12, color: colors.textMuted }}>{pct}% complete</Text>
-                  <Text style={{ fontSize: 11, color: colors.textMuted, flexShrink: 1, textAlign: 'right' }}>
+                  <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: colors.inkMuted, ...tabularNums }}>{pct}% complete</Text>
+                  <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: colors.inkMuted, flexShrink: 1, textAlign: 'right' }}>
                     {schedule}
                   </Text>
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <Text style={{ fontSize: 11, color: colors.textMuted }}>
-                    📋 {findings.length} finding{findings.length === 1 ? '' : 's'}
+                  <ClipboardList size={14} strokeWidth={1.75} color={colors.inkMuted} />
+                  <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: colors.inkMuted }}>
+                    {findings.length} finding{findings.length === 1 ? '' : 's'}
                   </Text>
                   {open > 0 ? (
-                    <Text style={{ fontSize: 11, color: colors.red, fontWeight: '700' }}>· {open} open</Text>
+                    <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: colors.crimson }}>· {open} open</Text>
                   ) : null}
                 </View>
               </Card>

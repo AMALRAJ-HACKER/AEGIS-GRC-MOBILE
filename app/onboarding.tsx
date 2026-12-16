@@ -9,7 +9,7 @@ import { Screen } from '@/components/ui/Screen';
 import { useCurrentOrg } from '@/hooks/useOrg';
 import { acceptInvitation } from '@/services/api';
 import { supabase } from '@/lib/supabase';
-import { colors, spacing } from '@/lib/design-tokens';
+import { colors, spacing, typography } from '@/lib/design-tokens';
 
 /**
  * First-run organization setup.
@@ -76,13 +76,13 @@ export default function Onboarding(){
     <Screen maxWidth={560}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex:1 }}>
         <ScrollView contentContainerStyle={{ gap: spacing.md, paddingTop: spacing.xl, paddingBottom: spacing.xl }}>
-          <View style={{ alignItems:'center', gap:6, marginBottom: spacing.sm }}>
-            <Text style={{ fontSize:28, fontWeight:'800', color: colors.navy, textAlign:'center' }}>Welcome to AEGIS GRC</Text>
-            <Text style={{ color: colors.textMuted, fontSize:14, textAlign:'center', lineHeight:20 }}>
-              Set up your organization to start managing frameworks, risks, tasks, and evidence.
+          <View style={{ alignItems:'center', gap: spacing.sm, marginBottom: spacing.sm }}>
+            <Text style={{ ...typography.h1, color: colors.navy, textAlign:'center' }}>Set up workspace</Text>
+            <Text style={{ color: colors.inkSecondary, fontSize:14, textAlign:'center', lineHeight:20 }}>
+              Create an organization or join with an invitation token to track frameworks, risks, and evidence.
             </Text>
             {!!org?.profile?.email && (
-              <Text style={{ color: colors.textMuted, fontSize:12, marginTop:4 }}>Signed in as {org.profile.email}</Text>
+              <Text style={{ color: colors.inkMuted, fontSize:12, marginTop:4 }}>Signed in as {org.profile.email}</Text>
             )}
           </View>
 
@@ -90,8 +90,8 @@ export default function Onboarding(){
             <Input label="Organization name" value={orgName} onChangeText={setOrgName} placeholder="Acme Corporation" />
             <Input label="Industry (optional)" value={industry} onChangeText={setIndustry} placeholder="Financial Services" />
             <Button title="Create organization" loading={creating} onPress={create} />
-            <Text style={{ fontSize:11, color: colors.textMuted, textAlign:'center' }}>
-              You’ll be the organization administrator. You can invite your team from Settings → Team later.
+            <Text style={{ fontSize:12, color: colors.inkMuted, textAlign:'center' }}>
+              You’ll be the organization administrator. Invite teammates later from Settings.
             </Text>
           </Card>
 

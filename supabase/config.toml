@@ -1,0 +1,21 @@
+project_id = "aegis-local"
+
+# Validate user sessions with auth.getUser on POST; GET callback is verified via single-use state nonce.
+[functions.github-connect]
+verify_jwt = false
+
+# GitHub webhook deliveries are verified via X-Hub-Signature-256 HMAC.
+[functions.github-webhook]
+verify_jwt = false
+
+# Validate user sessions with auth.getUser before any organization lookup.
+[functions.github-connection]
+verify_jwt = false
+
+# GitHub redirects an external browser without a Supabase session.
+[functions.github-callback]
+verify_jwt = false
+
+# The runner accepts the scheduler header or validates the user via auth.getUser.
+[functions.run-scheduled-scans]
+verify_jwt = false

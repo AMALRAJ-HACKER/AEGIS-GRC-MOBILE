@@ -4,14 +4,13 @@ import {
   Text,
   ScrollView,
   Pressable,
-  Modal,
   TextInput,
-  ActivityIndicator,
   FlatList,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { DatePickerField } from '@/components/forms/DatePickerField';
@@ -97,174 +96,135 @@ function SelectionModal({
   }, [options, search]);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          justifyContent: 'flex-end',
-        }}
-      >
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
+    <BottomSheet visible={visible} onClose={onClose} title={title}>
+      <View style={{ maxHeight: 440, gap: 12 }}>
         <View
           style={{
-            backgroundColor: colors.surface,
-            borderTopLeftRadius: 20,
-            borderTopRightRadius: 20,
-            maxHeight: '80%',
-            paddingTop: 16,
-            paddingBottom: 32,
-            gap: 12,
-            borderTopWidth: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: colors.inputBg,
+            borderWidth: 1,
             borderColor: colors.border,
+            borderRadius: radius.md,
+            paddingHorizontal: 12,
+            gap: 8,
+            minHeight: 44,
           }}
         >
-          {/* Header */}
-          <View
+          <SearchIcon color={colors.textMuted} size={16} />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder={searchPlaceholder}
+            placeholderTextColor={colors.textMuted}
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingHorizontal: 20,
+              flex: 1,
+              paddingVertical: 10,
+              fontSize: 14,
+              color: colors.text,
             }}
-          >
-            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.heading }}>
-              {title}
-            </Text>
-            <Pressable onPress={onClose} hitSlop={10} style={{ padding: 4 }}>
-              <XIcon color={colors.textMuted} size={20} />
+          />
+          {search ? (
+            <Pressable onPress={() => setSearch('')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <XIcon color={colors.textMuted} size={16} />
             </Pressable>
-          </View>
+          ) : null}
+        </View>
 
-          {/* Search bar */}
-          <View style={{ paddingHorizontal: 20 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: colors.inputBg,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: radius.md,
-                paddingHorizontal: 12,
-                gap: 8,
-              }}
-            >
-              <SearchIcon color={colors.textMuted} size={16} />
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder={searchPlaceholder}
-                placeholderTextColor={colors.textMuted}
-                style={{
-                  flex: 1,
-                  paddingVertical: 10,
-                  fontSize: 14,
-                  color: colors.text,
+        <FlatList
+          data={filtered}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ gap: 6, paddingVertical: 4 }}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            allowNone ? (
+              <Pressable
+                onPress={() => {
+                  onSelect('');
+                  onClose();
                 }}
-              />
-              {search ? (
-                <Pressable onPress={() => setSearch('')} hitSlop={8}>
-                  <XIcon color={colors.textMuted} size={16} />
-                </Pressable>
-              ) : null}
+                style={{
+                  minHeight: 44,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  padding: 12,
+                  borderRadius: radius.sm,
+                  backgroundColor: !selectedValue ? colors.lightBlue : 'transparent',
+                  borderWidth: 1,
+                  borderColor: !selectedValue ? colors.teal : colors.border,
+                  marginBottom: 4,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      fontWeight: '600',
+                      color: !selectedValue ? colors.teal : colors.textMuted,
+                    }}
+                  >
+                    {noneLabel}
+                  </Text>
+                </View>
+                {!selectedValue ? <CheckIcon color={colors.teal} size={18} /> : null}
+              </Pressable>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            <View style={{ padding: 24, alignItems: 'center' }}>
+              <Text style={{ color: colors.textMuted, fontSize: 13 }}>No options found</Text>
             </View>
-          </View>
-
-          {/* List */}
-          <FlatList
-            data={filtered}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={{ paddingHorizontal: 20, gap: 6, paddingVertical: 4 }}
-            keyboardShouldPersistTaps="handled"
-            ListHeaderComponent={
-              allowNone ? (
-                <Pressable
-                  onPress={() => {
-                    onSelect('');
-                    onClose();
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    padding: 12,
-                    borderRadius: radius.sm,
-                    backgroundColor: !selectedValue ? colors.lightBlue : 'transparent',
-                    borderWidth: 1,
-                    borderColor: !selectedValue ? colors.teal : colors.border,
-                    marginBottom: 4,
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
+          }
+          renderItem={({ item }) => {
+            const selected = selectedValue === item.id;
+            return (
+              <Pressable
+                onPress={() => {
+                  onSelect(item.id);
+                  onClose();
+                }}
+                style={{
+                  minHeight: 44,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  padding: 12,
+                  borderRadius: radius.sm,
+                  backgroundColor: selected ? colors.lightBlue : colors.surfaceAlt,
+                  borderWidth: 1,
+                  borderColor: selected ? colors.teal : 'transparent',
+                  gap: 10,
+                }}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {item.badge ? (
+                      <Badge label={item.badge} tone={item.badgeTone ?? 'default'} />
+                    ) : null}
                     <Text
                       style={{
                         fontSize: 14,
                         fontWeight: '600',
-                        color: !selectedValue ? colors.teal : colors.textMuted,
+                        color: selected ? colors.teal : colors.text,
+                        flex: 1,
                       }}
+                      numberOfLines={2}
                     >
-                      {noneLabel}
+                      {item.label}
                     </Text>
                   </View>
-                  {!selectedValue ? <CheckIcon color={colors.teal} size={18} /> : null}
-                </Pressable>
-              ) : undefined
-            }
-            ListEmptyComponent={
-              <View style={{ padding: 24, alignItems: 'center' }}>
-                <Text style={{ color: colors.textMuted, fontSize: 13 }}>No options found</Text>
-              </View>
-            }
-            renderItem={({ item }) => {
-              const selected = selectedValue === item.id;
-              return (
-                <Pressable
-                  onPress={() => {
-                    onSelect(item.id);
-                    onClose();
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    padding: 12,
-                    borderRadius: radius.sm,
-                    backgroundColor: selected ? colors.lightBlue : colors.surfaceAlt,
-                    borderWidth: 1,
-                    borderColor: selected ? colors.teal : 'transparent',
-                    gap: 10,
-                  }}
-                >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      {item.badge ? (
-                        <Badge label={item.badge} tone={item.badgeTone ?? 'default'} />
-                      ) : null}
-                      <Text
-                        style={{
-                          fontSize: 14,
-                          fontWeight: '600',
-                          color: selected ? colors.teal : colors.text,
-                          flex: 1,
-                        }}
-                        numberOfLines={2}
-                      >
-                        {item.label}
-                      </Text>
-                    </View>
-                    {item.subtitle ? (
-                      <Text style={{ fontSize: 12, color: colors.textMuted }} numberOfLines={1}>
-                        {item.subtitle}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {selected ? <CheckIcon color={colors.teal} size={18} /> : null}
-                </Pressable>
-              );
-            }}
-          />
-        </View>
+                  {item.subtitle ? (
+                    <Text style={{ fontSize: 12, color: colors.textMuted }} numberOfLines={1}>
+                      {item.subtitle}
+                    </Text>
+                  ) : null}
+                </View>
+                {selected ? <CheckIcon color={colors.teal} size={18} /> : null}
+              </Pressable>
+            );
+          }}
+        />
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -323,7 +283,7 @@ function SelectTrigger({
             {valueText || placeholder}
           </Text>
         </View>
-        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.teal }}>CHANGE</Text>
+        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.teal }}>CHANGE</Text>
       </Pressable>
       {error ? <Text style={{ color: colors.red, fontSize: 12 }}>{error}</Text> : null}
     </View>

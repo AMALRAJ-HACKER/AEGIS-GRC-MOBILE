@@ -48,3 +48,21 @@ export function canAddTask(role: string | null | undefined): boolean {
 export function canReviewEvidence(role: string | null | undefined): boolean {
   return hasRole(role, EVIDENCE_REVIEW_ROLES);
 }
+
+/** Roles that may run agents and approve their proposals. */
+export const AGENT_ROLES: Role[] = ['super_admin', 'org_admin', 'grc_analyst', 'it_security'];
+
+/** Roles that may manage pentest engagements and findings. */
+export const PENTEST_ROLES: Role[] = ['super_admin', 'org_admin', 'grc_analyst', 'it_security'];
+
+export function canRunAgents(role: string | null | undefined): boolean {
+  return hasRole(role, AGENT_ROLES);
+}
+
+export function canApproveAgentActions(role: string | null | undefined): boolean {
+  return hasRole(role, AGENT_ROLES);
+}
+
+export function canManagePentest(role: string | null | undefined): boolean {
+  return hasRole(role, PENTEST_ROLES);
+}

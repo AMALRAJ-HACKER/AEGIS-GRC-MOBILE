@@ -94,15 +94,17 @@ export default function AddRisk() {
                   onPress={() => Keyboard.dismiss()}
                   hitSlop={8}
                   style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    minHeight: 44,
+                    justifyContent: 'center',
                     borderRadius: 999,
                     backgroundColor: colors.surfaceAlt,
                     borderWidth: 1,
                     borderColor: colors.teal,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.teal }}>Dismiss ▾</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.teal }}>Dismiss</Text>
                 </Pressable>
               ) : null}
             </View>

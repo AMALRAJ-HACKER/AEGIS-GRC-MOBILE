@@ -1,21 +1,21 @@
 import { useMemo, useState } from 'react';
-import { View, Text, FlatList, Pressable, TextInput, Modal, ActivityIndicator } from 'react-native';
-import { useRouter, useNavigation } from 'expo-router';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { View, Text, FlatList, Pressable, TextInput } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useResponsive } from '@/lib/responsive';
-import { useTheme } from '@/theme/ThemeProvider';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Aurora } from '@/components/motion/Aurora';
-import { SkeletonList } from '@/components/motion/Pulse';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { ListSkeleton } from '@/components/ui/Skeleton';
 import { FadeIn } from '@/components/motion/FadeIn';
+import { TabIndicator } from '@/components/motion/TabIndicator';
 import { useCurrentOrg } from '@/hooks/useOrg';
 import { fetchFrameworkStats, fetchFrameworkCatalog, activateFramework, type FrameworkStat } from '@/services/api';
 import { canActivateFramework } from '@/lib/permissions';
 import { fmtDate, logActivity } from '@/lib/format';
-import { radius, spacing } from '@/lib/design-tokens';
-import { ShieldCheckIcon, SearchIcon, XIcon, CheckIcon, AlertTriangleIcon, ChevronRightIcon } from '@/components/icons/ActionIcons';
+import { colors, fontFamilies, radius, spacing, tabularNums, touchTarget, typography } from '@/lib/design-tokens';
+import { ShieldCheckIcon, SearchIcon, XIcon, AlertTriangleIcon, ChevronRightIcon } from '@/components/icons/ActionIcons';
 
 function ProgressBar({ pct, track, fill }: { pct: number; track: string; fill: string }) {
   return (
@@ -30,7 +30,6 @@ type SortMode = 'name' | 'score' | 'updated';
 
 export default function Frameworks() {
   const r = useRouter();
-  const navigation = useNavigation<any>();
   const qc = useQueryClient();
   const { data: org, isLoading: orgLoading } = useCurrentOrg();
   const orgId = org?.orgId ?? '';
@@ -38,10 +37,7 @@ export default function Frameworks() {
   const canActivate = canActivateFramework(role);
 
   const { topInset, bottomInset, hPad, maxContent } = useResponsive();
-  const { colors: themeColors, isDark } = useTheme();
-  const accent = isDark ? themeColors.teal : '#066A84';
-  const activeTabBg = isDark ? themeColors.primary : '#0F172A';
-  const activeTabFg = isDark ? themeColors.onPrimary : '#FFFFFF';
+  const accent = colors.accent;
 
   const [tab, setTab] = useState<TabMode>('all');
   const [sort, setSort] = useState<SortMode>('name');
@@ -151,8 +147,7 @@ export default function Frameworks() {
   const isLoading = catalog.isLoading || stats.isLoading;
 
   return (
-    <View style={{ flex: 1, backgroundColor: themeColors.bg }}>
-      <Aurora />
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <FlatList
         data={mergedList}
         keyExtractor={(item) => item.id}
@@ -164,195 +159,135 @@ export default function Frameworks() {
           width: '100%',
           maxWidth: maxContent,
           alignSelf: 'center',
-          backgroundColor: 'transparent',
         }}
         ListHeaderComponent={
           <View style={{ gap: 12, paddingBottom: 4 }}>
-            {/* Title & Add Framework button */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 24, fontWeight: '800', color: themeColors.heading }}>
-                  Compliance Frameworks
+                <Text style={{ ...typography.h1, color: colors.navy }}>
+                  Compliance frameworks
                 </Text>
-                <Text style={{ fontSize: 13, color: themeColors.textMuted, marginTop: 2 }}>
-                  {activeCount} activated · {catalogItems.length} available in the catalog
+                <Text style={{ fontFamily: fontFamilies.sans, fontSize: 13, color: colors.inkSecondary, marginTop: 2 }}>
+                  {activeCount} activated · {catalogItems.length} available
                 </Text>
               </View>
-              <Button
-                title="+ Add Framework"
-                onPress={handleAddFramework}
-              />
+              <Button title="Add framework" size="sm" onPress={handleAddFramework} />
             </View>
 
-            {/* Non-admin info notice if applicable */}
             {!orgLoading && !canActivate ? (
               <View
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 8,
-                  backgroundColor: themeColors.warningBg,
-                  borderRadius: radius.md,
+                  backgroundColor: colors.amberLight,
+                  borderRadius: radius.control,
                   paddingHorizontal: 12,
-                  paddingVertical: 9,
+                  paddingVertical: 10,
                 }}
               >
-                <AlertTriangleIcon color={themeColors.amber} size={16} />
-                <Text style={{ flex: 1, fontSize: 12, color: themeColors.text, lineHeight: 17 }}>
-                  Your role ({role}) has view access. Organization admins can activate or create frameworks.
+                <AlertTriangleIcon color={colors.amberText} size={16} />
+                <Text style={{ flex: 1, fontSize: 12, color: colors.ink, lineHeight: 17 }}>
+                  Your role ({role}) has view access. Admins can activate frameworks.
                 </Text>
               </View>
             ) : null}
 
-            {/* Search Input */}
             <View style={{ position: 'relative', justifyContent: 'center' }}>
               <View style={{ position: 'absolute', left: 14, zIndex: 2 }}>
-                <SearchIcon color={themeColors.textMuted} size={16} />
+                <SearchIcon color={colors.inkMuted} size={16} />
               </View>
               <TextInput
                 value={search}
                 onChangeText={setSearch}
                 placeholder="Search frameworks by name, category or version…"
-                placeholderTextColor={themeColors.textMuted}
+                placeholderTextColor={colors.inkMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
                 style={{
+                  minHeight: touchTarget.minSize,
                   borderWidth: 1,
-                  borderColor: themeColors.border,
-                  borderRadius: radius.md,
-                  backgroundColor: themeColors.surface,
+                  borderColor: colors.line,
+                  borderRadius: radius.control,
+                  backgroundColor: colors.surface,
                   paddingLeft: 40,
-                  paddingRight: search ? 38 : 14,
+                  paddingRight: search ? 44 : 14,
                   paddingVertical: 10,
-                  fontSize: 13.5,
-                  color: themeColors.text,
+                  fontFamily: fontFamilies.sans,
+                  fontSize: 14,
+                  color: colors.ink,
                 }}
               />
               {search ? (
                 <Pressable
                   onPress={() => setSearch('')}
-                  hitSlop={8}
-                  style={{ position: 'absolute', right: 12, zIndex: 2 }}
+                  style={{ position: 'absolute', right: 4, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}
                 >
-                  <XIcon color={themeColors.textMuted} size={16} />
+                  <XIcon color={colors.inkMuted} size={16} />
                 </Pressable>
               ) : null}
             </View>
 
-            {/* Tabs & Sorting */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              {/* Filter Tabs: All vs Activated */}
-              <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TabIndicator
+              scrollable={false}
+              activeKey={tab}
+              onChange={(k) => setTab(k as TabMode)}
+              items={[
+                { key: 'all', label: 'All frameworks', count: catalogItems.length },
+                { key: 'active', label: 'Activated', count: activeCount },
+              ]}
+            />
+
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['name', 'score', 'updated'] as const).map((s) => (
                 <Pressable
-                  onPress={() => setTab('all')}
+                  key={s}
+                  onPress={() => setSort(s)}
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 999,
+                    minHeight: touchTarget.minSize,
+                    paddingHorizontal: 14,
+                    justifyContent: 'center',
+                    borderRadius: radius.control,
                     borderWidth: 1,
-                    borderColor: tab === 'all' ? activeTabBg : themeColors.border,
-                    backgroundColor: tab === 'all' ? activeTabBg : themeColors.surface,
+                    borderColor: sort === s ? colors.accent : colors.line,
+                    backgroundColor: sort === s ? colors.accentLight : colors.surface,
                   }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: tab === 'all' ? activeTabFg : themeColors.textMuted }}>
-                    All frameworks
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: sort === s ? colors.accentDark : colors.inkSecondary }}>
+                    {s === 'name' ? 'Sort: Name' : s === 'score' ? 'Sort: Score' : 'Sort: Updated'}
                   </Text>
-                  <View style={{
-                    paddingHorizontal: 5,
-                    paddingVertical: 1,
-                    borderRadius: 999,
-                    backgroundColor: tab === 'all' ? (isDark ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.25)') : themeColors.border,
-                  }}>
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: tab === 'all' ? activeTabFg : themeColors.textMuted }}>
-                      {catalogItems.length}
-                    </Text>
-                  </View>
                 </Pressable>
-
-                <Pressable
-                  onPress={() => setTab('active')}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: tab === 'active' ? activeTabBg : themeColors.border,
-                    backgroundColor: tab === 'active' ? activeTabBg : themeColors.surface,
-                  }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: tab === 'active' ? activeTabFg : themeColors.textMuted }}>
-                    Activated
-                  </Text>
-                  <View style={{
-                    paddingHorizontal: 5,
-                    paddingVertical: 1,
-                    borderRadius: 999,
-                    backgroundColor: tab === 'active' ? (isDark ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.25)') : themeColors.border,
-                  }}>
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: tab === 'active' ? activeTabFg : themeColors.textMuted }}>
-                      {activeCount}
-                    </Text>
-                  </View>
-                </Pressable>
-              </View>
-
-              {/* Sort pills */}
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {(['name', 'score', 'updated'] as const).map((s) => (
-                  <Pressable
-                    key={s}
-                    onPress={() => setSort(s)}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: sort === s ? themeColors.teal : themeColors.border,
-                      backgroundColor: sort === s ? themeColors.tealLight : themeColors.surface,
-                    }}
-                  >
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: sort === s ? themeColors.teal : themeColors.textMuted }}>
-                      {s === 'name' ? 'Name' : s === 'score' ? 'Score' : 'Updated'}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              ))}
             </View>
           </View>
         }
         ListEmptyComponent={
           isLoading ? (
-            <SkeletonList rows={4} />
+            <ListSkeleton rows={4} />
           ) : (
             <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 32 }}>
               <View
                 style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 28,
-                  backgroundColor: themeColors.tealLight,
+                  width: 52,
+                  height: 52,
+                  borderRadius: 12,
+                  backgroundColor: colors.accentLight,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <ShieldCheckIcon color={themeColors.teal} size={28} />
+                <ShieldCheckIcon color={colors.accent} size={26} />
               </View>
-              <Text style={{ fontWeight: '700', fontSize: 16, color: themeColors.heading }}>
+              <Text style={{ ...typography.h3, color: colors.navy }}>
                 {tab === 'active' ? 'No frameworks activated' : 'No frameworks found'}
               </Text>
-              <Text style={{ color: themeColors.textMuted, textAlign: 'center', maxWidth: 320 }}>
+              <Text style={{ color: colors.inkMuted, textAlign: 'center', maxWidth: 320, fontSize: 13 }}>
                 {tab === 'active'
                   ? 'Activate a standard framework from the catalog or add a custom framework.'
                   : 'Try a different search term or add a new framework.'}
               </Text>
               <Button
-                title={tab === 'active' ? 'Browse Catalog' : '+ Add Framework'}
+                title={tab === 'active' ? 'Browse catalog' : 'Add framework'}
                 onPress={() => (tab === 'active' ? setTab('all') : handleAddFramework())}
               />
             </Card>
@@ -364,14 +299,14 @@ export default function Frameworks() {
           const statusLabel = item.score >= 70 ? 'On track' : item.score >= 40 ? 'In progress' : 'At risk';
           const leftBorderColor = isActivated
             ? item.score >= 70
-              ? themeColors.teal
+              ? colors.emerald
               : item.score >= 40
-              ? themeColors.amber
-              : themeColors.water400
-            : themeColors.border;
+                ? colors.amber
+                : colors.crimson
+            : colors.line;
 
           return (
-            <FadeIn delay={Math.min(index, 8) * 30}>
+            <FadeIn delay={Math.min(index, 8) * 20}>
               <Pressable
                 onPress={() => {
                   if (isActivated) {
@@ -385,63 +320,58 @@ export default function Frameworks() {
                 <Card
                   style={{
                     gap: 10,
-                    backgroundColor: themeColors.surface,
-                    borderRadius: radius.lg,
-                    borderLeftWidth: 4,
+                    backgroundColor: colors.surface,
+                    borderRadius: radius.card,
+                    borderLeftWidth: 3,
                     borderLeftColor: leftBorderColor,
                   }}
                 >
-                  {/* Header row */}
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                     <View
                       style={{
                         width: 38,
                         height: 38,
-                        borderRadius: 12,
-                        backgroundColor: isActivated ? themeColors.tealLight : themeColors.surfaceAlt,
+                        borderRadius: radius.control,
+                        backgroundColor: isActivated ? colors.accentLight : colors.surfaceSubtle,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <ShieldCheckIcon color={isActivated ? themeColors.teal : themeColors.textMuted} size={20} />
+                      <ShieldCheckIcon color={isActivated ? colors.accent : colors.inkMuted} size={20} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontWeight: '700', fontSize: 15, color: themeColors.heading }}>
+                      <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 15, color: colors.navy }}>
                         {item.name}
                       </Text>
-                      <Text style={{ color: themeColors.textMuted, fontSize: 12, marginTop: 2 }}>
+                      <Text style={{ color: colors.inkMuted, fontSize: 12, marginTop: 2 }}>
                         {item.category ?? 'Framework'}{item.version ? ` · v${String(item.version).replace(/^v/i, '')}` : ''} · {item.controlCount ?? item.applicable ?? 0} controls
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       {isActivated ? (
-                        <Badge label={`${item.score}%`} tone={item.score >= 80 ? 'success' : item.score >= 50 ? 'warning' : 'info'} />
+                        <Badge label={`${item.score}%`} tone={item.score >= 70 ? 'success' : item.score >= 40 ? 'warning' : 'critical'} />
                       ) : (
                         <Badge label="Available" tone="default" />
                       )}
-                      {isActivated ? (
-                        <ChevronRightIcon color={themeColors.textMuted} size={16} />
-                      ) : null}
+                      {isActivated ? <ChevronRightIcon color={colors.inkMuted} size={16} /> : null}
                     </View>
                   </View>
 
-                  {/* Description snippet if available */}
                   {item.description ? (
-                    <Text numberOfLines={2} style={{ fontSize: 12.5, lineHeight: 18, color: themeColors.textMuted }}>
+                    <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, color: colors.inkSecondary }}>
                       {item.description}
                     </Text>
                   ) : null}
 
-                  {/* Status bar & progress if active */}
                   {isActivated ? (
                     <>
                       <ProgressBar
                         pct={item.score}
-                        track={themeColors.border}
-                        fill={item.score >= 80 ? themeColors.teal : item.score >= 50 ? themeColors.amber : themeColors.water400}
+                        track={colors.line}
+                        fill={item.score >= 70 ? colors.emerald : item.score >= 40 ? colors.amber : colors.crimson}
                       />
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Text style={{ fontSize: 12, color: themeColors.textMuted }}>
+                        <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: colors.inkMuted, ...tabularNums }}>
                           {item.implemented}/{item.applicable} implemented{item.notApplicable ? ` · ${item.notApplicable} N/A` : ''}
                         </Text>
                         <Badge label={statusLabel} tone={statusTone} />
@@ -449,11 +379,10 @@ export default function Frameworks() {
                     </>
                   ) : null}
 
-                  {/* Actions row */}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: themeColors.border, paddingTop: 10, marginTop: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: colors.line, paddingTop: 10, marginTop: 2 }}>
                     {isActivated ? (
                       <>
-                        <Text style={{ fontSize: 11, color: themeColors.textMuted }}>
+                        <Text style={{ fontSize: 12, color: colors.inkMuted }}>
                           {item.lastAssessed ? `Updated ${fmtDate(item.lastAssessed)}` : 'Ready for assessment'}
                         </Text>
                         <Button
@@ -464,8 +393,8 @@ export default function Frameworks() {
                       </>
                     ) : (
                       <>
-                        <Text style={{ fontSize: 12, color: themeColors.textMuted, fontWeight: '600' }}>
-                          {item.controlCount ?? 0} controls ready
+                        <Text style={{ flex: 1, fontSize: 12, color: colors.inkMuted, fontWeight: '600' }}>
+                          Activate to load controls
                         </Text>
                         <Button
                           title={canActivate ? 'Activate' : 'Admin only'}
@@ -484,105 +413,59 @@ export default function Frameworks() {
         }}
       />
 
-      {/* Confirmation Modal to Activate Framework */}
-      {pendingFw ? (
-        <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setPendingFw(null)}>
-          <Pressable
-            onPress={() => (activating ? null : setPendingFw(null))}
-            style={{
-              flex: 1,
-              backgroundColor: 'rgba(0,0,0,0.5)',
-              justifyContent: 'center',
-              padding: spacing.lg,
-            }}
-          >
-            <Pressable onPress={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, alignSelf: 'center' }}>
+      <BottomSheet
+        visible={!!pendingFw}
+        onClose={() => (activating ? null : setPendingFw(null))}
+        title="Activate framework"
+      >
+        {pendingFw ? (
+          <View style={{ gap: spacing.md }}>
+            <View
+              style={{
+                backgroundColor: colors.surfaceSubtle,
+                borderRadius: radius.control,
+                padding: spacing.md,
+                gap: 6,
+              }}
+            >
+              <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 15, color: colors.navy }}>
+                {pendingFw.name}
+              </Text>
+              <Text style={{ fontSize: 12, color: colors.inkMuted }}>
+                {pendingFw.category ?? 'Framework'}{pendingFw.version ? ` · v${String(pendingFw.version).replace(/^v/i, '')}` : ''}
+              </Text>
+              <Text style={{ fontSize: 13, color: colors.inkSecondary }}>
+                {pendingFw.controlCount ?? 0} controls will be seeded to your register as “Not Started”.
+              </Text>
+            </View>
+
+            {activateError ? (
               <View
                 style={{
-                  backgroundColor: themeColors.surface,
-                  borderRadius: radius.xl,
-                  borderWidth: 1,
-                  borderColor: themeColors.border,
-                  padding: spacing.lg,
-                  gap: spacing.md,
+                  flexDirection: 'row',
+                  gap: 8,
+                  alignItems: 'center',
+                  backgroundColor: colors.crimsonLight,
+                  borderRadius: radius.control,
+                  padding: 10,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 14,
-                      backgroundColor: themeColors.tealLight,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <ShieldCheckIcon color={accent} size={24} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 17, fontWeight: '800', color: themeColors.heading }}>
-                      Activate Framework
-                    </Text>
-                    <Text style={{ fontSize: 12, color: themeColors.textMuted }}>
-                      Seed controls to start compliance tracking
-                    </Text>
-                  </View>
-                </View>
-
-                <View
-                  style={{
-                    backgroundColor: themeColors.surfaceAlt,
-                    borderRadius: radius.md,
-                    padding: spacing.md,
-                    gap: 6,
-                  }}
-                >
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: themeColors.heading }}>
-                    {pendingFw.name}
-                  </Text>
-                  <Text style={{ fontSize: 12, color: themeColors.textMuted }}>
-                    {pendingFw.category ?? 'Framework'}{pendingFw.version ? ` · v${String(pendingFw.version).replace(/^v/i, '')}` : ''}
-                  </Text>
-                  <Text style={{ fontSize: 12, color: themeColors.textMuted }}>
-                    {pendingFw.controlCount ?? 0} controls will be added to your register as “Not Started”.
-                  </Text>
-                </View>
-
-                {activateError ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      gap: 8,
-                      alignItems: 'center',
-                      backgroundColor: themeColors.criticalBg,
-                      borderRadius: radius.md,
-                      padding: 10,
-                    }}
-                  >
-                    <AlertTriangleIcon color={themeColors.red} size={16} />
-                    <Text style={{ flex: 1, fontSize: 12, color: themeColors.text }}>{activateError}</Text>
-                  </View>
-                ) : null}
-
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-                  <Button
-                    title="Cancel"
-                    variant="secondary"
-                    disabled={activating}
-                    onPress={() => setPendingFw(null)}
-                  />
-                  <Button
-                    title="Activate"
-                    loading={activating}
-                    onPress={handleActivateConfirm}
-                  />
-                </View>
+                <AlertTriangleIcon color={colors.crimson} size={16} />
+                <Text style={{ flex: 1, fontSize: 12, color: colors.crimson }}>{activateError}</Text>
               </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      ) : null}
+            ) : null}
+
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button title="Cancel" variant="secondary" disabled={activating} onPress={() => setPendingFw(null)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button title="Activate" loading={activating} onPress={handleActivateConfirm} />
+              </View>
+            </View>
+          </View>
+        ) : null}
+      </BottomSheet>
     </View>
   );
 }

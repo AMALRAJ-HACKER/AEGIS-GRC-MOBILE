@@ -1,0 +1,61 @@
+SENIOR SOFTWARE ENGINEER MEMO
+To: AEGIS GRC Team  
+From: Senior Software Engineer  
+Date: 11 Dec 2026  
+Subject: One-day implementation plan — SOC 2 + DPDP compliance checks  
+Status: Ready to implement today (switch from Plan mode to Build mode to start)
+1. Objective for today
+Ship one working vertical slice:
+Connect GitHub (read-only token) → run deterministic checks → see pass/fail/unknown per control → view raw evidence → human reviews.
+SOC 2 gets automated checks. DPDP gets structured manual-evidence controls (it is a law, not an API-testable framework — no fake booleans for consent/notice/breach duties).
+Non-negotiables (from Reddit advice, adopted):
+1. Pass/fail = plain code. AI never decides compliance.
+2. unknown ≠ pass. Unfetchable evidence never shows green.
+3. Read-only credentials only. Token typed in for a scan, never stored in plaintext.
+4. Human approval before anything important is marked compliant.
+5. Raw evidence stored for every result: API response, timestamp, rule version, hash.
+2. Where we start — first 30 minutes (decisions, then code)
+#	Decision	My recommendation (just confirm)
+1	Backend	Stay on Supabase + Edge Function. Do not rewrite to FastAPI today.
+2	AWS live vs snapshot	Today: check engine runs on snapshot JSON (import/paste). Live AWS connector is a follow-up ticket — real cross-account AWS in one day means insecure shortcuts. GitHub live today.
+3	Credential storage	Transient: token sent per-scan to Edge Function, used, discarded. integrations row stores type + last-scan status only.
+4	Automated results vs manual status	Automated checks write to new check_results. They do not overwrite human compliance_assessments. Dashboard shows both; human approves.
+3. Today’s build order (in this exact sequence)
+Block 1 — Schema (migration 0013)
+- integrations (org, provider=github/aws-snapshot, status, last_scanned_at)
+- check_results (org, control, status pass|fail|unknown, rule_version, evidence_id, checked_at)
+- framework_controls.rule_version column
+- Evidence: add source, raw_payload jsonb, payload_hash, captured_at
+- Seed: SOC 2 → the 10 checks (mapped to CC6/CC7); DPDP → ~8 manual controls mapped to DPDP Act sections (notice/consent, purpose limitation, principal rights, breach notification, retention/erasure, children’s consent, grievance, accountability)
+Block 2 — Deterministic check engine (pure functions, no AI)
+- GitHub (live REST): branch protection ✔, ≥1 PR approval ✔, org 2FA for members ✔
+- AWS snapshot evaluator: 7 predicates (root MFA, IAM MFA, S3 public block, CloudTrail, encryption, keys >90d, SG 0.0.0.0/0:22) with a fixture per pass/fail/unknown
+- Unit tests: one small test per predicate (this is the "auditor-proof" part)
+Block 3 — Connect + Scan UI (one screen in Settings)
+- Provider card → paste read-only token → Run scan → spinner → results list
+- DPDP controls show as checklist with evidence upload (existing flow)
+Block 4 — Dashboard + raw evidence
+- Control card: status pill (pass/fail/unknown shown distinctly), rule version, timestamp
+- "View raw evidence" button → modal with stored JSON + hash
+- Unknown styled amber/grey — never green
+Block 5 — Audit + mirror in existing app
+- Every scan, manual status change, approval → existing activity_logs
+- Realtime invalidation already exists — reuse it, touch nothing else
+Block 6 — Verification (before declaring done)
+- npx tsc --noEmit clean → npx expo export → device smoke: scan → results → raw evidence → unknown case (bad token) shows unknown, not pass
+Also today (parallel, 20 min): waitlist email capture on welcome.tsx → new waitlist table (anon-insert RLS). Demand test starts running while we build.
+4. Explicitly NOT today (cut list)
+- Live AWS connector, credential vault/encryption, scheduled scans — next tickets
+- AI policy-PDF mapping (Week 4 in Reddit plan; AI key isn’t configured yet)
+- 20 integrations, other frameworks, dark-mode sweep, push/email, PWA
+- Interviews with auditors — schedule calls today, do them this week; they inform conrol list v2, they don’t block v1
+5. Definition of done (today, 18:00)
+- Migration applied live, RLS verified (anon cannot read check_results)
+- GitHub scan returns correct pass/fail on a real org; bad token → unknown
+- AWS snapshot import evaluates all 7 predicates correctly (tests green)
+- Raw evidence viewable with hash + rule version on every result
+- SOC 2 (10) + DPDP (8) controls visible on dashboard
+- Waitlist form live and storing emails
+- App runs in Expo Go with zero regression to login/invite flows
+Skipped today by design: live AWS, stored credentials, scheduled scans, AI mapping — each is a named follow-up ticket, not silently dropped.
+Risk you must know: GitHub org-2FA/branch-protection checks need an org-admin-scoped read token, which some customers won’t grant; if so, those controls must show unknown (by design) until the customer connects properly — expect this in the pilot, not as a surprise.

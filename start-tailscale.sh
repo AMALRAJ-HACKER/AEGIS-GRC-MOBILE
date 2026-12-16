@@ -66,9 +66,9 @@ echo "Tailscale IP: $TSIP"
 # --- 2. Metro in Tailscale mode ------------------------------------------
 stop_metro
 
-echo "Starting Metro (minified bundle) on $TSIP:$PORT ..."
+echo "Starting Metro (cleared cache, minified bundle) on $TSIP:$PORT ..."
 EXPO_PACKAGER_PROXY_URL="http://$TSIP:$PORT" \
-  nohup npx expo start --no-dev --minify --port "$PORT" > "$LOG" 2>&1 &
+  nohup npx expo start --clear --no-dev --minify --port "$PORT" > "$LOG" 2>&1 &
 
 for _ in $(seq 1 90); do
   curl -sf -o /dev/null "http://127.0.0.1:$PORT/status" && break
@@ -92,12 +92,29 @@ case "$URL" in
   *) echo "WARNING: manifest does not point at $TSIP"; echo "  $URL" ;;
 esac
 
-python3 - "$TSIP" "$PORT" "$QR" <<'PY'
-import sys, qrcode
-ip, port, out = sys.argv[1], sys.argv[2], sys.argv[3]
-qrcode.make(f"exp://{ip}:{port}", box_size=12, border=4).save(out)
-print(f"QR: {out}  ->  exp://{ip}:{port}")
+# Generate QR (prefer python3; fall back to python3.9 if system qrcode is broken)
+make_qr() {
+  "$1" - "$TSIP" "$PORT" "$QR" <<'PY'
+import sys
+try:
+    import qrcode
+    ip, port, out = sys.argv[1], sys.argv[2], sys.argv[3]
+    qrcode.make(f"exp://{ip}:{port}", box_size=12, border=4).save(out)
+    print(f"QR: {out}  ->  exp://{ip}:{port}")
+except Exception as e:
+    sys.exit(1)
 PY
+}
+
+if ! make_qr python3 2>/dev/null; then
+  if command -v python3.9 >/dev/null 2>&1 && make_qr python3.9 2>/dev/null; then
+    :
+  elif command -v qrencode >/dev/null 2>&1; then
+    qrencode -o "$QR" -s 12 -m 4 "exp://$TSIP:$PORT" && echo "QR: $QR  ->  exp://$TSIP:$PORT"
+  else
+    echo "WARNING: Could not generate QR ($QR). Use URL manually: exp://$TSIP:$PORT"
+  fi
+fi
 
 cat <<TXT
 

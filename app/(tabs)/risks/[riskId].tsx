@@ -14,7 +14,7 @@ import { canAddRisk } from '@/lib/permissions';
 import { fetchRisks, fetchRiskLinks, updateRisk, archiveRisk } from '@/services/api';
 import { fmtDate, logActivity, riskStatusLabel, timeAgo, severityFromScore } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { spacing } from '@/lib/design-tokens';
+import { spacing, colors as tokens, fontFamilies, touchTarget } from '@/lib/design-tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { ChevronLeftIcon, PencilIcon } from '@/components/icons/ActionIcons';
 import { LIKELIHOOD_HINTS, IMPACT_HINTS } from '@/components/risks/RiskForm';
@@ -22,10 +22,10 @@ import { LIKELIHOOD_HINTS, IMPACT_HINTS } from '@/components/risks/RiskForm';
 const STATUSES = ['open', 'mitigating', 'accepted', 'closed'] as const;
 
 const zoneColor = (score: number) => {
-  if (score >= 17) return '#EF4444';
-  if (score >= 10) return '#F97316';
-  if (score >= 5) return '#F59E0B';
-  return '#10B981';
+  if (score >= 17) return tokens.crimson;
+  if (score >= 10) return tokens.amber;
+  if (score >= 5) return tokens.accent;
+  return tokens.emerald;
 };
 
 export default function RiskDetail() {
@@ -243,7 +243,7 @@ export default function RiskDetail() {
           <Card style={{ padding: 16, gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? colors.teal : '#0284C7', letterSpacing: 0.8 }}>
+                <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: colors.teal, letterSpacing: 0.8 }}>
                   {code}
                 </Text>
                 <Badge
@@ -267,7 +267,7 @@ export default function RiskDetail() {
                   backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.surfaceAlt,
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.heading }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.heading }}>
                   Status: {riskStatusLabel(risk.status)}
                 </Text>
               </View>
@@ -309,7 +309,7 @@ export default function RiskDetail() {
                 borderTopColor: zoneColor(inherentScore),
               }}
             >
-              <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.6, color: colors.textMuted }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textMuted }}>
                 INHERENT SCORE
               </Text>
               <Text style={{ fontSize: 32, fontWeight: '900', color: zoneColor(inherentScore), marginVertical: 2 }}>
@@ -318,7 +318,7 @@ export default function RiskDetail() {
               <Text style={{ fontSize: 12, fontWeight: '700', color: colors.heading }}>
                 {risk.likelihood} × {risk.impact} ({risk.severity.toUpperCase()})
               </Text>
-              <Text style={{ fontSize: 10, color: colors.textMuted, textAlign: 'center' }}>
+              <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>
                 L: {LIKELIHOOD_HINTS[risk.likelihood - 1] ?? risk.likelihood} · I: {IMPACT_HINTS[risk.impact - 1] ?? risk.impact}
               </Text>
             </Card>
@@ -334,7 +334,7 @@ export default function RiskDetail() {
                 borderTopColor: residualScore != null ? zoneColor(residualScore) : colors.border,
               }}
             >
-              <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.6, color: colors.textMuted }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textMuted }}>
                 RESIDUAL SCORE
               </Text>
               <Text
@@ -352,7 +352,7 @@ export default function RiskDetail() {
                   ? `${risk.residual_likelihood} × ${risk.residual_impact} (${severityFromScore(residualScore!).toUpperCase()})`
                   : 'Not Assessed'}
               </Text>
-              <Text style={{ fontSize: 10, color: colors.textMuted, textAlign: 'center' }}>
+              <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>
                 {risk.residual_likelihood && risk.residual_impact
                   ? `L: ${LIKELIHOOD_HINTS[risk.residual_likelihood - 1] ?? risk.residual_likelihood} · I: ${IMPACT_HINTS[risk.residual_impact - 1] ?? risk.residual_impact}`
                   : 'After safeguards evaluation'}
@@ -385,9 +385,9 @@ export default function RiskDetail() {
               {canEdit ? (
                 <Pressable
                   onPress={() => r.push(`/(tabs)/risks/${risk.id}/edit` as any)}
-                  hitSlop={8}
+                  style={{ minHeight: touchTarget.minSize, justifyContent: 'center' }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? colors.teal : '#0284C7' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.teal }}>
                     Manage ›
                   </Text>
                 </Pressable>
@@ -418,7 +418,7 @@ export default function RiskDetail() {
                     }}
                   >
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? colors.teal : '#0284C7' }}>
+                      <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: colors.teal }}>
                         {fc.control_id}
                       </Text>
                       <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>{fc.title}</Text>
@@ -522,7 +522,7 @@ export default function RiskDetail() {
                   <Text style={{ fontSize: 12, color: colors.text, fontWeight: '600' }}>
                     {h.user?.full_name ?? 'Staff member'} changed {h.field_changed}
                   </Text>
-                  <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                  <Text style={{ fontSize: 12, color: colors.textMuted }}>
                     {h.old_value ? `From: ${h.old_value} → ` : ''}To: {h.new_value} · {timeAgo(h.created_at)}
                   </Text>
                 </View>

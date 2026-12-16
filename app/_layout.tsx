@@ -2,16 +2,35 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useFonts } from 'expo-font';
+import {
+  SourceSerif4_300Light,
+  SourceSerif4_400Regular,
+  SourceSerif4_500Medium,
+  SourceSerif4_600SemiBold,
+  SourceSerif4_700Bold,
+} from '@expo-google-fonts/source-serif-4';
+import {
+  IBMPlexSans_400Regular,
+  IBMPlexSans_500Medium,
+  IBMPlexSans_600SemiBold,
+  IBMPlexSans_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans';
+import {
+  IBMPlexMono_400Regular,
+  IBMPlexMono_500Medium,
+  IBMPlexMono_600SemiBold,
+} from '@expo-google-fonts/ibm-plex-mono';
 import { StatusBar } from 'expo-status-bar';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
+import { requiresOrgAdminMfaChallenge } from '@/lib/mfaPolicy';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { useCurrentOrg } from '@/hooks/useOrg';
-import { CelebrationProvider } from '@/components/motion/Celebration';
-import { GlobalLoadingPulse } from '@/components/motion/GlobalLoadingPulse';
 import { WorkspaceMotionProvider } from '@/components/motion/WorkspaceMotion';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import type { Session } from '@supabase/supabase-js';
@@ -37,7 +56,7 @@ function AuthGate({ children }: { children: ReactNode }){
   const segments = useSegments();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: orgCtx, isSuccess: orgLoaded } = useCurrentOrg();
+  const { data: orgCtx, isSuccess: orgLoaded } = useCurrentOrg(!!session);
 
   // Motion only runs inside the signed-in workspace — never on login,
   // onboarding, or the boot splash.
@@ -63,9 +82,15 @@ function AuthGate({ children }: { children: ReactNode }){
     return ()=>{ mounted = false; sub.subscription.unsubscribe(); };
   },[]);
 
-  // Drop cached workspace data the moment we're signed out, so a different
-  // account signing in on the same device never sees the previous user's data.
-  useEffect(()=>{ if(session === null) queryClient.clear(); },[session, queryClient]);
+  // Drop cached workspace data the moment we're signed out, and refresh
+  // org context whenever a user signs in or switches accounts.
+  useEffect(()=>{
+    if(session === null) {
+      queryClient.clear();
+    } else if (session?.user?.id) {
+      queryClient.invalidateQueries({ queryKey: ['currentOrg'] });
+    }
+  },[session, session?.user?.id, queryClient]);
 
   useEffect(()=>{
     if(session === undefined) return; // wait until we know
@@ -79,12 +104,39 @@ function AuthGate({ children }: { children: ReactNode }){
       router.replace('/(tabs)');
       return;
     }
-    // Signed in: route org-less users to first-run setup, and push
-    // newly-onboarded users into the workspace.
+    // Signed in: route org-less users to first-run setup, enforce org-admin MFA when required,
+    // and push newly-onboarded AAL2-compliant users into the workspace.
     if(orgLoaded){
       const onboarded = !!orgCtx?.orgId;
-      if(!onboarded && first !== 'onboarding') router.replace('/onboarding');
-      else if(onboarded && first === 'onboarding') router.replace('/(tabs)');
+      if(!onboarded && first !== 'onboarding') {
+        router.replace('/onboarding');
+        return;
+      }
+      if (onboarded) {
+        let cancelled = false;
+        const subRoute = segments[1] as string | undefined;
+        supabase.auth.mfa
+          .getAuthenticatorAssuranceLevel()
+          .then(({ data }) => {
+            if (cancelled) return;
+            const mustChallenge = requiresOrgAdminMfaChallenge({
+              requireAdminMfa: orgCtx?.org?.require_admin_mfa,
+              role: orgCtx?.role,
+              currentLevel: data?.currentLevel ?? null,
+            });
+            if (mustChallenge) {
+              if (!(first === '(auth)' && subRoute === 'mfa-challenge')) {
+                router.replace('/(auth)/mfa-challenge');
+              }
+              return;
+            }
+            if (first === 'onboarding' || (first === '(auth)' && subRoute === 'mfa-challenge')) {
+              router.replace('/(tabs)');
+            }
+          })
+          .catch(() => {});
+        return () => { cancelled = true; };
+      }
     }
   },[session, segments, orgLoaded, orgCtx]);
 
@@ -93,39 +145,56 @@ function AuthGate({ children }: { children: ReactNode }){
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {children}
         <WorkspaceSync enabled={!!session} />
-        <GlobalLoadingPulse enabled={workspaceMotion} />
-        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <StatusBar style="dark" />
       </View>
     </WorkspaceMotionProvider>
   );
 }
 
 export default function RootLayout(){
+  useFonts({
+    SourceSerif4_300Light,
+    SourceSerif4_400Regular,
+    SourceSerif4_500Medium,
+    SourceSerif4_600SemiBold,
+    SourceSerif4_700Bold,
+    IBMPlexSans_400Regular,
+    IBMPlexSans_500Medium,
+    IBMPlexSans_600SemiBold,
+    IBMPlexSans_700Bold,
+    IBMPlexMono_400Regular,
+    IBMPlexMono_500Medium,
+    IBMPlexMono_600SemiBold,
+  });
+
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <CelebrationProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
             <AuthGate>
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="index" />
-                <Stack.Screen name="welcome" />
-                <Stack.Screen name="(auth)" />
-                <Stack.Screen name="onboarding" />
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="evidence" />
-                <Stack.Screen name="audits" />
-                <Stack.Screen name="reports" />
-                <Stack.Screen name="audit-log" />
-                <Stack.Screen name="notifications" />
-                <Stack.Screen name="profile" />
-                <Stack.Screen name="settings" />
-                <Stack.Screen name="+not-found" />
-              </Stack>
+              <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="welcome" />
+                  <Stack.Screen name="(auth)" />
+                  <Stack.Screen name="onboarding" />
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="evidence" />
+                  <Stack.Screen name="audits" />
+                  <Stack.Screen name="agents" />
+                  <Stack.Screen name="pentest" />
+                  <Stack.Screen name="simulator" />
+                  <Stack.Screen name="reports" />
+                  <Stack.Screen name="audit-log" />
+                  <Stack.Screen name="notifications" />
+                  <Stack.Screen name="profile" />
+                  <Stack.Screen name="settings" />
+                  <Stack.Screen name="+not-found" />
+                </Stack>
             </AuthGate>
-          </CelebrationProvider>
-        </ThemeProvider>
-      </QueryClientProvider>
-    </SafeAreaProvider>
+          </ThemeProvider>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

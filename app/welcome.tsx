@@ -1,7 +1,6 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useRef, type ComponentRef } from 'react';
 import {
   Animated,
-  Easing,
   Pressable,
   ScrollView,
   Text,
@@ -11,8 +10,10 @@ import {
 import { useRouter } from 'expo-router';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useResponsive } from '@/lib/responsive';
-import { radius, spacing } from '@/lib/design-tokens';
+import { elevation, fontFamilies, radius, spacing, touchTarget } from '@/lib/design-tokens';
 import { FadeIn } from '@/components/motion/FadeIn';
+import { AegisMark } from '@/components/brand/AegisMark';
+import { HairlineGrid } from '@/components/brand/HairlineGrid';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
   ActivityIcon,
@@ -22,7 +23,6 @@ import {
   LayersIcon,
   LockIcon,
   PlusIcon,
-  ShieldCheckIcon,
 } from '@/components/icons/ActionIcons';
 
 const CONTENT_MAX = 1120;
@@ -47,20 +47,12 @@ const FRAMEWORK_CHIPS = [
   'UGC',
 ];
 
-type Tone = 'ok' | 'warn' | 'neutral';
-
-const TONES: Record<Tone, { lightBg: string; lightFg: string; darkBg: string; darkFg: string }> = {
-  ok: { lightBg: '#DCFCE7', lightFg: '#166534', darkBg: '#0F2E2E', darkFg: '#6EE7B7' },
-  warn: { lightBg: '#FEF3C7', lightFg: '#92400E', darkBg: '#3A2A08', darkFg: '#FCD34D' },
-  neutral: { lightBg: '#F1F5F9', lightFg: '#475569', darkBg: '#1F2937', darkFg: '#CBD5E1' },
-};
-
-const PREVIEW_FRAMEWORKS: { name: string; meta: string; value: string; tone: Tone }[] = [
-  { name: 'GDPR', meta: 'Data protection', value: '87%', tone: 'warn' },
-  { name: 'NIS2', meta: 'Supply chain security', value: 'Compliant', tone: 'ok' },
-  { name: 'DORA', meta: 'ICT risk management', value: '92%', tone: 'warn' },
-  { name: 'ISO 27001', meta: 'Access control', value: 'Compliant', tone: 'ok' },
-  { name: 'SOC 2', meta: 'Availability', value: 'Review', tone: 'neutral' },
+const PREVIEW_FRAMEWORKS = [
+  { name: 'GDPR', meta: 'Data protection' },
+  { name: 'NIS2', meta: 'Supply chain security' },
+  { name: 'DORA', meta: 'ICT risk management' },
+  { name: 'ISO 27001', meta: 'Access control' },
+  { name: 'SOC 2', meta: 'Availability' },
 ];
 
 function Cta({
@@ -129,173 +121,37 @@ function Cta({
   );
 }
 
-function LiveDot({ color }: { color: string }) {
-  const reduced = useReducedMotion();
-  const v = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reduced) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(v, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(v, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [reduced, v]);
-
-  return (
-    <View style={{ width: 8, height: 8, alignItems: 'center', justifyContent: 'center' }}>
-      {reduced ? null : (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: color,
-            opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] }),
-            transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }],
-          }}
-        />
-      )}
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-    </View>
-  );
-}
-
 function PreviewCard({ onAdd }: { onAdd: () => void }) {
   const { colors, isDark } = useTheme();
   const accent = isDark ? colors.teal : colors.water800;
-
-  const badgeStyle = (tone: Tone) => {
-    const t = TONES[tone];
-    return {
-      bg: isDark ? t.darkBg : t.lightBg,
-      fg: isDark ? t.darkFg : t.lightFg,
-    };
-  };
-
-  const progress = (item: (typeof PREVIEW_FRAMEWORKS)[number]) => {
-    if (item.value.endsWith('%')) return item.value;
-    return item.tone === 'ok' ? '100%' : '60%';
-  };
 
   return (
     <View
       style={{
         backgroundColor: colors.surface,
-        borderRadius: 20,
+        borderRadius: radius.lg,
         borderWidth: 1,
         borderColor: colors.border,
         padding: spacing.md,
-        shadowColor: '#000',
-        shadowOpacity: isDark ? 0.3 : 0.08,
-        shadowRadius: 24,
-        shadowOffset: { width: 0, height: 12 },
-        elevation: 5,
+        ...elevation.card,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: colors.heading, fontSize: 15, fontWeight: '800' }}>Compliance Overview</Text>
-          <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>
-            Acme Security · live workspace
-          </Text>
-        </View>
+      <Text style={{ color: colors.heading, fontSize: 17, fontWeight: '700', fontFamily: fontFamilies.displaySemiBold }}>
+        Frameworks and controls
+      </Text>
+      <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 4, marginBottom: 12 }}>
+        Explore examples of what you can track in your workspace.
+      </Text>
+      {PREVIEW_FRAMEWORKS.map((item) => (
         <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            paddingVertical: 5,
-            paddingHorizontal: 9,
-            borderRadius: 999,
-            backgroundColor: isDark ? '#0F2E2E' : '#DCFCE7',
-          }}
+          key={item.name}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border }}
         >
-          <LiveDot color={isDark ? '#34D399' : '#16A34A'} />
-          <Text style={{ color: isDark ? '#6EE7B7' : '#166534', fontSize: 10, fontWeight: '800', letterSpacing: 0.6 }}>
-            LIVE
-          </Text>
+          <LayersIcon color={accent} size={17} />
+          <Text style={{ flex: 1, color: colors.heading, fontSize: 14, fontWeight: '700' }}>{item.name}</Text>
+          <Text style={{ flexShrink: 1, color: colors.textMuted, fontSize: 13 }}>{item.meta}</Text>
         </View>
-      </View>
-
-      <View
-        style={{
-          flexDirection: 'row',
-          marginTop: 14,
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 12,
-          overflow: 'hidden',
-        }}
-      >
-        {[
-          { value: '6', label: 'Frameworks' },
-          { value: '94%', label: 'Risk score' },
-          { value: '12/15', label: 'Compliant' },
-        ].map((stat, i) => (
-          <View
-            key={stat.label}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              paddingVertical: 9,
-              paddingHorizontal: 4,
-              backgroundColor: colors.surfaceAlt,
-              borderLeftWidth: i ? 1 : 0,
-              borderLeftColor: colors.border,
-            }}
-          >
-            <Text style={{ color: colors.heading, fontSize: 16, fontWeight: '800' }}>{stat.value}</Text>
-            <Text style={{ color: colors.textMuted, fontSize: 9.5, marginTop: 1, textAlign: 'center' }}>
-              {stat.label}
-            </Text>
-          </View>
-        ))}
-      </View>
-
-      <View style={{ marginTop: 6 }}>
-        {PREVIEW_FRAMEWORKS.map((item) => {
-          const b = badgeStyle(item.tone);
-          return (
-            <View
-              key={item.name}
-              style={{ paddingTop: 9, paddingBottom: 7, borderTopWidth: 1, borderTopColor: colors.border }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.heading, fontSize: 12.5, fontWeight: '700' }}>{item.name}</Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 10, marginTop: 1 }}>{item.meta}</Text>
-                </View>
-                <View style={{ backgroundColor: b.bg, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 8 }}>
-                  <Text style={{ color: b.fg, fontSize: 9.5, fontWeight: '800' }}>{item.value}</Text>
-                </View>
-              </View>
-              <View
-                style={{
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: colors.neutralBg,
-                  marginTop: 6,
-                  overflow: 'hidden',
-                }}
-              >
-                <View
-                  style={{
-                    height: 4,
-                    width: progress(item),
-                    borderRadius: 2,
-                    backgroundColor: item.tone === 'ok' ? colors.success : accent,
-                  }}
-                />
-              </View>
-            </View>
-          );
-        })}
-      </View>
+      ))}
 
       <Pressable
         onPress={onAdd}
@@ -320,24 +176,6 @@ function PreviewCard({ onAdd }: { onAdd: () => void }) {
         <PlusIcon color={accent} size={14} />
         <Text style={{ color: accent, fontSize: 12, fontWeight: '800' }}>Add Framework</Text>
       </Pressable>
-
-      <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <Text style={{ color: colors.heading, fontSize: 11, fontWeight: '700' }}>Cross-framework coverage</Text>
-          <Text style={{ color: accent, fontSize: 10.5, fontWeight: '800' }}>327 controls · 82%</Text>
-        </View>
-        <View
-          style={{
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: colors.neutralBg,
-            marginTop: 7,
-            overflow: 'hidden',
-          }}
-        >
-          <View style={{ height: 6, width: '82%', borderRadius: 3, backgroundColor: accent }} />
-        </View>
-      </View>
     </View>
   );
 }
@@ -445,28 +283,27 @@ export default function Welcome() {
             onPress={() => scrollTo('top')}
             accessibilityRole="button"
             accessibilityLabel="AEGIS GRC home"
+            hitSlop={8}
             style={({ pressed }) => ({
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 9,
+              gap: width < 360 ? 6 : 9,
+              minHeight: touchTarget.minSize,
+              flexShrink: 0,
               opacity: pressed ? 0.8 : 1,
             })}
           >
-            <View
+            <AegisMark size={width < 360 ? 22 : 26} />
+            <Text
+              numberOfLines={1}
               style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: accentBg,
-                borderWidth: 1,
-                borderColor: accentBorder,
+                color: colors.heading,
+                fontSize: width < 360 ? 14 : 16,
+                fontWeight: '700',
+                letterSpacing: 0.4,
+                fontFamily: fontFamilies.displaySemiBold,
               }}
             >
-              <ShieldCheckIcon color={accent} size={20} />
-            </View>
-            <Text style={{ color: colors.heading, fontSize: 16, fontWeight: '900', letterSpacing: 0.4 }}>
               AEGIS <Text style={{ color: accent }}>GRC</Text>
             </Text>
           </Pressable>
@@ -488,18 +325,21 @@ export default function Welcome() {
             </View>
           ) : null}
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {width >= 360 ? (
-              <Pressable
-                onPress={signIn}
-                accessibilityRole="button"
-                accessibilityLabel="Sign in"
-                hitSlop={8}
-                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, paddingHorizontal: 4 })}
-              >
-                <Text style={{ color: colors.heading, fontSize: 13, fontWeight: '700' }}>Sign in</Text>
-              </Pressable>
-            ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: width < 360 ? 6 : 8 }}>
+            <Pressable
+              onPress={signIn}
+              accessibilityRole="button"
+              accessibilityLabel="Sign in"
+              hitSlop={8}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.6 : 1,
+                paddingHorizontal: 6,
+                minHeight: touchTarget.minSize,
+                justifyContent: 'center',
+              })}
+            >
+              <Text style={{ color: colors.heading, fontSize: 13, fontWeight: '700' }}>Sign in</Text>
+            </Pressable>
             <Cta label="Get started" onPress={getStarted} compact showArrow={false} />
           </View>
         </View>
@@ -512,32 +352,7 @@ export default function Welcome() {
       >
         {/* Hero */}
         <View style={{ overflow: 'hidden', backgroundColor: colors.bg }}>
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: -140,
-              right: -90,
-              width: 360,
-              height: 360,
-              borderRadius: 180,
-              backgroundColor: isDark ? colors.waterDark300 : colors.water200,
-              opacity: isDark ? 0.35 : 0.5,
-            }}
-          />
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: 250,
-              left: -120,
-              width: 300,
-              height: 300,
-              borderRadius: 150,
-              backgroundColor: isDark ? colors.waterDark200 : colors.water100,
-              opacity: isDark ? 0.5 : 0.9,
-            }}
-          />
+          <HairlineGrid />
 
           <View
             style={{
@@ -576,9 +391,10 @@ export default function Welcome() {
                     <Text
                       style={{
                         color: accent,
-                        fontSize: 10,
-                        fontWeight: '900',
+                        fontSize: 12,
+                        fontWeight: '700',
                         letterSpacing: 1.3,
+                        fontFamily: fontFamilies.mono,
                       }}
                     >
                       DETERMINISTIC GRC
@@ -726,10 +542,11 @@ export default function Welcome() {
               <Text
                 style={{
                   color: accent,
-                  fontSize: 10.5,
-                  fontWeight: '900',
+                  fontSize: 12,
+                  fontWeight: '700',
                   letterSpacing: 1.4,
                   textTransform: 'uppercase',
+                  fontFamily: fontFamilies.mono,
                 }}
               >
                 Built for the frameworks that matter
@@ -791,10 +608,11 @@ export default function Welcome() {
               <Text
                 style={{
                   color: accent,
-                  fontSize: 10.5,
-                  fontWeight: '900',
+                  fontSize: 12,
+                  fontWeight: '700',
                   letterSpacing: 1.4,
                   textTransform: 'uppercase',
+                  fontFamily: fontFamilies.mono,
                 }}
               >
                 Capabilities
@@ -839,14 +657,14 @@ export default function Welcome() {
                 delay={120}
                 icon={<LayersIcon color={accent} size={21} />}
                 title="Cross-framework mapping"
-                body="Map one control to ISO 27001, SOC 2, NIST CSF and more. Stop rewriting the same evidence five different ways."
+                body="Map one control to ISO 27001, SOC 2, NIST CSF and more. Reuse evidence across frameworks."
               />
               <FeatureCard
                 width={isTablet ? '48.5%' : '100%'}
                 delay={180}
                 icon={<LockIcon color={accent} size={21} />}
                 title="Living evidence"
-                body="Collect, link and reuse evidence across audits. Versioned and permissioned by default, with a 25 MB file allowance."
+                body="Collect, link and reuse evidence across audits. Keep track of document versions and access permissions."
               />
               <FeatureCard
                 width={isTablet ? '48.5%' : '100%'}
@@ -875,10 +693,11 @@ export default function Welcome() {
               <Text
                 style={{
                   color: accent,
-                  fontSize: 10.5,
-                  fontWeight: '900',
+                  fontSize: 12,
+                  fontWeight: '700',
                   letterSpacing: 1.4,
                   textTransform: 'uppercase',
+                  fontFamily: fontFamilies.mono,
                 }}
               >
                 How it works
@@ -972,34 +791,23 @@ export default function Welcome() {
           <FadeIn delay={60}>
             <View
               style={{
-                borderRadius: 22,
+                borderRadius: radius.lg,
                 borderWidth: 1,
                 borderColor: accentBorder,
-                backgroundColor: isDark ? colors.surfaceAlt : colors.water100,
+                backgroundColor: colors.surface,
                 padding: isTablet ? 36 : 24,
                 overflow: 'hidden',
               }}
             >
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  right: -70,
-                  top: -80,
-                  width: 220,
-                  height: 220,
-                  borderRadius: 110,
-                  backgroundColor: isDark ? colors.waterDark300 : colors.water200,
-                  opacity: isDark ? 0.45 : 0.7,
-                }}
-              />
+              <HairlineGrid />
               <Text
                 style={{
                   color: accent,
-                  fontSize: 10.5,
-                  fontWeight: '900',
+                  fontSize: 12,
+                  fontWeight: '700',
                   letterSpacing: 1.4,
                   textTransform: 'uppercase',
+                  fontFamily: fontFamilies.mono,
                 }}
               >
                 Ready when you are
@@ -1079,10 +887,10 @@ export default function Welcome() {
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <ShieldCheckIcon color={accent} size={17} />
-              <Text style={{ color: colors.heading, fontSize: 13, fontWeight: '800' }}>AEGIS GRC</Text>
+              <AegisMark size={18} />
+              <Text style={{ color: colors.heading, fontSize: 13, fontWeight: '700', fontFamily: fontFamilies.displaySemiBold }}>AEGIS GRC</Text>
             </View>
-            <Text style={{ color: colors.textMuted, fontSize: 11.5, lineHeight: 17 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 12, lineHeight: 18 }}>
               © 2026 AEGIS GRC · Governance, risk and compliance, grounded in law.
             </Text>
           </View>

@@ -1,342 +1,912 @@
 import { useState } from 'react';
-import { ScrollView, View, Text, RefreshControl, Pressable } from 'react-native';
-import { useRouter, useNavigation } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowUpRight,
+  BarChart3,
+  Bell,
+  Bot,
+  CalendarCheck,
+  ChevronRight,
+  CircleAlert,
+  Clock,
+  FolderCheck,
+  Plus,
+  Settings,
+  Shield,
+  SlidersHorizontal,
+  Upload,
+  User,
+} from 'lucide-react-native';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { Aurora } from '@/components/motion/Aurora';
-import { ComplianceRing } from '@/components/charts/ComplianceRing';
-import { colors, spacing, radius } from '@/lib/design-tokens';
+import { DashboardSkeleton } from '@/components/ui/Skeleton';
+import { AegisMark } from '@/components/brand/AegisMark';
+import { HairlineGrid } from '@/components/brand/HairlineGrid';
+import { ChamferedPillar } from '@/components/brand/ChamferedPillar';
+import { AnimatedNumber } from '@/components/motion/AnimatedNumber';
+import { ExpandableCard } from '@/components/motion/ExpandableCard';
+import { MorphIcon } from '@/components/motion/MorphIcon';
+import { PressableButton } from '@/components/motion/PressableButton';
+import {
+  colors,
+  elevation,
+  fontFamilies,
+  radius,
+  spacing,
+  tabularNums,
+  touchTarget,
+  typography,
+} from '@/lib/design-tokens';
 import { useResponsive } from '@/lib/responsive';
 import { useCurrentOrg } from '@/hooks/useOrg';
-import { fetchFrameworkStats, fetchRisks, fetchTasks, fetchActivity, fetchNotifications } from '@/services/api';
-import { fmtDate, timeAgo, taskLabel, taskTone, priorityTone } from '@/lib/format';
+import {
+  fetchActivity,
+  fetchFrameworkStats,
+  fetchNotifications,
+  fetchRisks,
+  fetchTasks,
+} from '@/services/api';
+import { fetchAgentActions } from '@/services/agents';
+import { fmtDate, priorityTone, taskLabel, taskTone, timeAgo } from '@/lib/format';
 
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-};
+const ICON_STROKE = 1.75;
 
-const QuickAction = ({ icon, label, onPress }: any) => (
-  <Pressable onPress={onPress} style={{ flexBasis: '47%', flexGrow: 1, backgroundColor:'white', borderWidth:1, borderColor: colors.border, borderRadius:14, padding:12, alignItems:'center', gap:4 }}>
-    <Text style={{ fontSize:20 }}>{icon}</Text>
-    <Text style={{ fontSize:12, fontWeight:'600', color: colors.navy, textAlign:'center' }}>{label}</Text>
-  </Pressable>
-);
+function plural(n: number, singular: string, pluralForm: string) {
+  return `${n} ${n === 1 ? singular : pluralForm}`;
+}
 
-export default function HomeDashboard(){
+export default function HomeDashboard() {
   const r = useRouter();
-  const navigation = useNavigation<any>();
   const qc = useQueryClient();
   const { data: org } = useCurrentOrg();
   const [refreshing, setRefreshing] = useState(false);
   const { topInset, bottomInset, hPad, maxContent } = useResponsive();
+  const { width: screenWidth } = useWindowDimensions();
   const orgId = org?.orgId;
 
-  const { data: stats } = useQuery({ enabled: !!orgId, queryKey: ['fwStats', orgId], queryFn: () => fetchFrameworkStats(orgId!) });
+  const { data: stats, isLoading: statsLoading } = useQuery({ enabled: !!orgId, queryKey: ['fwStats', orgId], queryFn: () => fetchFrameworkStats(orgId!) });
   const { data: risks } = useQuery({ enabled: !!orgId, queryKey: ['risks', orgId], queryFn: () => fetchRisks(orgId!) });
   const { data: tasks } = useQuery({ enabled: !!orgId, queryKey: ['tasks', orgId], queryFn: () => fetchTasks(orgId!) });
   const { data: activity } = useQuery({ enabled: !!orgId, queryKey: ['activity', orgId], queryFn: () => fetchActivity(orgId!) });
   const { data: notifications } = useQuery({ enabled: !!org?.userId, queryKey: ['notifs', org?.userId], queryFn: () => fetchNotifications(org!.userId) });
+  const { data: agentActions } = useQuery({ enabled: !!orgId, queryKey: ['agentActions', orgId], queryFn: () => fetchAgentActions(orgId!) });
 
   const unread = (notifications ?? []).filter((n: any) => !n.is_read).length;
-  const activated = (stats ?? []).filter(s => s.activated);
+  const pendingAgentActions = (agentActions ?? []).filter((a: any) => a.status === 'pending').length;
+  const activated = (stats ?? []).filter((s) => s.activated);
+  const scored = activated.filter((s) => (s.total ?? 0) > 0);
+  const overallScore = scored.length
+    ? Math.round(scored.reduce((sum, s) => sum + (s.score ?? 0), 0) / scored.length)
+    : 0;
 
-  // control status totals across frameworks
-  const totals = activated.reduce((a, s) => ({
-    implemented: a.implemented + s.implemented, inProgress: a.inProgress + s.inProgress,
-    notStarted: a.notStarted + s.notStarted, needsReview: a.needsReview + s.needsReview,
-    nonCompliant: a.nonCompliant + s.nonCompliant, notApplicable: a.notApplicable + s.notApplicable,
-    total: a.total + s.total, applicable: a.applicable + s.applicable,
-  }), { implemented:0, inProgress:0, notStarted:0, needsReview:0, nonCompliant:0, notApplicable:0, total:0, applicable:0 });
+  const totals = activated.reduce(
+    (a, s) => ({
+      implemented: a.implemented + s.implemented,
+      inProgress: a.inProgress + s.inProgress,
+      notStarted: a.notStarted + s.notStarted,
+      needsReview: a.needsReview + s.needsReview,
+      nonCompliant: a.nonCompliant + s.nonCompliant,
+      notApplicable: a.notApplicable + s.notApplicable,
+      total: a.total + s.total,
+      applicable: a.applicable + s.applicable,
+    }),
+    { implemented: 0, inProgress: 0, notStarted: 0, needsReview: 0, nonCompliant: 0, notApplicable: 0, total: 0, applicable: 0 },
+  );
 
-  const severityCounts = { critical:0, high:0, medium:0, low:0 };
-  (risks ?? []).forEach((k: any) => { if (k.status !== 'closed') severityCounts[k.severity as keyof typeof severityCounts]++; });
+  const openRisks = (risks ?? []).filter((k: any) => k.status !== 'closed');
+  const severityCounts = { critical: 0, high: 0, medium: 0, low: 0 };
+  openRisks.forEach((k: any) => {
+    const key = k.severity as keyof typeof severityCounts;
+    if (key in severityCounts) severityCounts[key]++;
+  });
 
-  const myTasks = (tasks ?? []).filter((t: any) => t.assigned_to === org?.userId && !['done','approved'].includes(t.status));
+  const myTasks = (tasks ?? []).filter(
+    (t: any) => t.assigned_to === org?.userId && !['done', 'approved'].includes(t.status),
+  );
   const overdue = myTasks.filter((t: any) => t.due_date && new Date(t.due_date).getTime() < Date.now());
-  const upcoming = myTasks.filter((t: any) => t.due_date && new Date(t.due_date).getTime() >= Date.now()).sort((a: any, b: any) => a.due_date.localeCompare(b.due_date)).slice(0, 4);
+  const upcoming = myTasks
+    .filter((t: any) => t.due_date && new Date(t.due_date).getTime() >= Date.now())
+    .sort((a: any, b: any) => a.due_date.localeCompare(b.due_date))
+    .slice(0, 4);
 
   const deadlines = (tasks ?? [])
     .filter((t: any) => {
-      if (!t.due_date || ['done','approved'].includes(t.status)) return false;
+      if (!t.due_date || ['done', 'approved'].includes(t.status)) return false;
       const due = new Date(t.due_date).getTime();
       return due <= Date.now() + 14 * 86400000;
     })
-    .sort((a: any, b: any) => a.due_date.localeCompare(b.due_date)).slice(0, 6);
+    .sort((a: any, b: any) => a.due_date.localeCompare(b.due_date))
+    .slice(0, 6);
 
-  const onRefresh = async () => { setRefreshing(true); await qc.invalidateQueries(); setRefreshing(false); };
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await qc.invalidateQueries();
+    setRefreshing(false);
+  };
+
+  const todayFormatted = new Date().toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
   const segments = [
-    { key:'Implemented', count: totals.implemented, color: colors.teal },
-    { key:'In Progress', count: totals.inProgress, color: colors.amber },
-    { key:'Under Review', count: totals.needsReview, color: colors.lightBlue },
-    { key:'Non-Compliant', count: totals.nonCompliant, color: colors.red },
-    { key:'Not Applicable', count: totals.notApplicable, color: '#64748B' },
-    { key:'Not Started', count: totals.notStarted, color: '#9CA3AF' },
+    { key: 'Implemented', count: totals.implemented, color: colors.emerald },
+    { key: 'In Progress', count: totals.inProgress, color: colors.amber },
+    { key: 'Under Review', count: totals.needsReview, color: colors.accent },
+    { key: 'Non-Compliant', count: totals.nonCompliant, color: colors.crimson },
+    { key: 'Not Applicable', count: totals.notApplicable, color: colors.slateRule },
+    { key: 'Not Started', count: totals.notStarted, color: colors.borderStrong },
   ];
 
+  const leadingFrameworkId = activated[0]?.id ?? null;
+  const isWideStrip = screenWidth >= 700;
+  const kpiCells = [
+    {
+      label: 'Active frameworks',
+      value: activated.length,
+      hint: `Avg ${overallScore}% implemented`,
+      route: '/(tabs)/frameworks',
+    },
+    {
+      label: 'Open risks',
+      value: openRisks.length,
+      hint: `${severityCounts.critical} critical · ${severityCounts.high} high`,
+      route: '/(tabs)/risks',
+    },
+    {
+      label: 'My open tasks',
+      value: myTasks.length,
+      hint: `${overdue.length} overdue`,
+      route: '/(tabs)/tasks',
+    },
+    {
+      label: 'Agent reviews',
+      value: pendingAgentActions,
+      hint: 'Pending approval',
+      route: '/agents',
+    },
+  ] as const;
+
+  const readinessStateLabel =
+    overallScore >= 70 ? 'On track' : overallScore >= 40 ? 'In progress' : 'Needs focus';
+  const denominator = totals.applicable || totals.total;
+
   return (
-    <View style={{ flex:1, backgroundColor: colors.bg }}>
-      <Aurora />
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScrollView
-      style={{ flex:1, backgroundColor: 'transparent' }}
-      contentContainerStyle={{
-        paddingTop: topInset + spacing.sm,
-        paddingBottom: Math.max(bottomInset + 120, 140),
-        paddingHorizontal: hPad,
-        gap: spacing.md,
-        width:'100%',
-        maxWidth: maxContent,
-        alignSelf:'center',
-      }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
-      {/* Header: greeting + org left | bell + settings right */}
-      <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingBottom: spacing.md, borderBottomWidth:1, borderBottomColor: colors.border, marginBottom: spacing.sm }}>
-        <View style={{ flex:1 }}>
-          <Text style={{ fontSize:26, fontWeight:'800', color: colors.navy }} numberOfLines={1}>{greeting()},</Text>
-          <Text style={{ fontSize:14, color: colors.textMuted, marginTop:4 }}>{org?.profile?.full_name ?? org?.org?.name ?? 'Analyst'}{org?.org?.name ? ` · ${org.org.name}` : ''}</Text>
-        </View>
-        <View style={{ flexDirection:'row', alignItems:'center', gap:10 }}>
-          <Pressable onPress={()=> r.push('/notifications')} accessibilityLabel="Notifications"
-            style={{ padding:8, borderRadius:12, backgroundColor:'white', borderWidth:1, borderColor: colors.border }}>
-            <Text style={{ fontSize:16 }}>🔔</Text>
-            {unread > 0 ? (
-              <View style={{ position:'absolute', top:2, right:2, backgroundColor: colors.red, borderRadius:9, minWidth:16, height:16, alignItems:'center', justifyContent:'center', paddingHorizontal:3 }}>
-                <Text style={{ color:'white', fontSize:9, fontWeight:'800' }}>{unread > 9 ? '9+' : unread}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-          <Pressable onPress={()=> r.push('/settings')} accessibilityLabel="Settings"
-            style={{ padding:8, borderRadius:12, backgroundColor:'white', borderWidth:1, borderColor: colors.border }}>
-            <Text style={{ fontSize:16 }}>⚙️</Text>
-          </Pressable>
-        </View>
-      </View>
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingTop: topInset + spacing.sm,
+          paddingBottom: Math.max(bottomInset + 120, 140),
+          paddingHorizontal: hPad,
+          gap: spacing.lg,
+          width: '100%',
+          maxWidth: maxContent,
+          alignSelf: 'center',
+        }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
+      >
+        {/* Plain architectural header: brand mark, workspace/date, title, one-line status */}
+        <View
+          style={{
+            paddingBottom: spacing.md,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.line,
+            gap: spacing.sm,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <AegisMark size={16} color={colors.navy} />
+              <Text
+                numberOfLines={1}
+                style={{
+                  flex: 1,
+                  fontFamily: fontFamilies.sansMedium,
+                  fontSize: 12,
+                  lineHeight: 16,
+                  color: colors.inkMuted,
+                }}
+              >
+                <Text style={{ fontFamily: fontFamilies.sansSemiBold, color: colors.navy }}>AEGIS</Text>
+                {org?.org?.name ? ` · ${org.org.name}` : ''}
+                {` · ${todayFormatted}`}
+              </Text>
+            </View>
 
-      {/* Compliance health per framework (PRD 2.2) */}
-      <Card style={{ gap:10, padding: spacing.md }}>
-        <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center' }}>
-          <Text style={{ fontWeight:'700', fontSize:16, color: colors.navy }}>Compliance Health</Text>
-          <Pressable onPress={()=> r.push(`/(tabs)/frameworks`)} style={{ paddingVertical:4, paddingHorizontal:8, borderRadius:999, backgroundColor: colors.navy, }}>
-            <Text style={{ color:'white', fontSize:11, fontWeight:'600' }}>View all</Text>
-          </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <Pressable
+                onPress={() => r.push('/notifications')}
+                accessibilityRole="button"
+                accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+                style={({ pressed }) => ({
+                  width: touchTarget.minSize,
+                  height: touchTarget.minSize,
+                  borderRadius: radius.control,
+                  backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                })}
+              >
+                <MorphIcon active={unread > 0} icon={Bell} size={19} color={colors.navy} badgeDot />
+              </Pressable>
+
+              <Pressable
+                onPress={() => r.push('/settings')}
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+                style={({ pressed }) => ({
+                  width: touchTarget.minSize,
+                  height: touchTarget.minSize,
+                  borderRadius: radius.control,
+                  backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                })}
+              >
+                <Settings size={19} strokeWidth={ICON_STROKE} color={colors.navy} />
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ ...typography.h1, color: colors.navy }} numberOfLines={1}>
+              Compliance posture
+            </Text>
+            <Text style={{ ...typography.bodyMedium, color: colors.inkSecondary }}>
+              {plural(activated.length, 'active framework', 'active frameworks')} ·{' '}
+              {plural(openRisks.length, 'open risk', 'open risks')} · {overdue.length} overdue
+            </Text>
+          </View>
         </View>
-        {activated.length ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={180}
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingVertical: 4, paddingHorizontal: spacing.md, gap: 12 }}
-          >
-            {activated.map((s) => {
-              const score = Math.max(0, Math.min(100, s.score ?? 0));
-              const gaps = Math.max(0, (s.applicable ?? 0) - (s.implemented ?? 0));
-              let statusBadge = 'Not Started';
-              if (score === 100) statusBadge = 'Compliant';
-              else if (score >= 50) statusBadge = 'Near Compliance';
-              else if (score > 0) statusBadge = 'In Progress';
-              let scoreColor = '#EF4444';
-              if (score >= 76) scoreColor = '#10B981';
-              else if (score >= 51) scoreColor = '#3B82F6';
-              else if (score >= 26) scoreColor = '#F59E0B';
-              return (
-                <Pressable key={s.id} onPress={()=> r.push(`/(tabs)/frameworks/${s.id}`)}
-                  style={{ width: 180, borderRadius: 14, padding: 16, backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3, borderWidth: 1, borderColor: '#E2E8F0' }}>
-                  <Text numberOfLines={2} style={{ fontWeight: '700', fontSize: 13, color: '#1F2937', textAlign: 'center', lineHeight: 18, marginBottom: 8 }}>{s.name}</Text>
-                  <Text style={{ fontWeight: '700', fontSize: 24, color: scoreColor, textAlign: 'center', marginBottom: 6 }}>{score}%</Text>
-                  <View style={{ width: '100%', height: 8, borderRadius: 999, backgroundColor: '#E2E8F0', marginBottom: 6, overflow: 'hidden' }}>
-                    <View style={{ width: `${score}%`, height: 8, backgroundColor: scoreColor }} />
-                  </View>
-                  <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <Text style={{ fontSize: 11, color: '#6B7280' }}>Controls:</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1F2937' }}>{s.implemented ?? 0}/{s.applicable ?? 0}</Text>
-                  </View>
-                  <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, color: '#6B7280' }}>Gaps:</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1F2937' }}>{gaps}</Text>
-                  </View>
-                  <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 }}>
-                    <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: score >= 100 ? '#D1FAE5' : score >= 50 ? '#FEF3C7' : '#FEE2E2', borderWidth: 1, borderColor: score >= 100 ? '#10B981' : score >= 50 ? '#F59E0B' : '#EF4444' }}>
-                      <Text style={{ fontSize: 9, fontWeight: '700', color: score >= 100 ? '#065F46' : score >= 50 ? '#92400E' : '#991B1B' }}>{statusBadge}</Text>
-                    </View>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+
+        {statsLoading && !stats ? (
+          <DashboardSkeleton />
         ) : (
-          <View style={{ gap: 8, paddingVertical: 16 }}>
-            <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center' }}>👋 Start by activating a framework to track compliance.</Text>
-            <Pressable
-              onPress={() => {
-                try {
-                  r.navigate('/(tabs)/frameworks/add' as any);
-                } catch {
-                  r.push('/(tabs)/frameworks/add' as any);
-                }
-              }}
-              style={{ backgroundColor: colors.navy, borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 8, width: 140 }}
-            >
-              <Text style={{ color: 'white', fontWeight: '700' }}>Add Framework</Text>
-            </Pressable>
-          </View>
-        )}
-      </Card>
+          <>
+        {/* Single Hero: solid paper + hairline coordinate grid + chamfered framework pillars */}
+        <View
+          accessibilityLabel="Overall compliance readiness score"
+          style={{
+            borderRadius: radius.hero,
+            borderWidth: 1,
+            borderColor: colors.line,
+            backgroundColor: colors.surface,
+            overflow: 'hidden',
+            ...elevation.card,
+          }}
+        >
+          <HairlineGrid cellSize={24} strokeColor={colors.line} strokeOpacity={0.65} />
 
-      {/* Control status summary */}
-      {totals.total > 0 ? (
-        <Card style={{ gap: spacing.md }}>
-          <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', paddingHorizontal: spacing.md }}>
-            <Text style={{ fontWeight:'700', color: colors.navy, fontSize: 15 }}>Control Status Summary</Text>
-            <Pressable onPress={()=> r.push('/(tabs)/frameworks')} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-              <Text style={{ fontSize: 11, fontWeight:'700', color: colors.navy }}>View all frameworks ›</Text>
-            </Pressable>
+          {/* Crisp non-blurred brand watermark anchored top-right */}
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', right: -14, top: -14 }}
+          >
+            <AegisMark size={136} color={colors.navy} opacity={0.045} />
           </View>
 
-          {/* Stacked distribution bar */}
-          <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.sm }}>
-            <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.border, overflow: 'hidden', width: '100%' }}>
-              {segments.map((s, i) => s.count > 0 ? (
-                <View key={s.key} style={{ width: `${(s.count / totals.total) * 100}%`, height: 10, backgroundColor: s.color }} />
-              ) : null)}
+          <View style={{ padding: spacing.lg, gap: spacing.lg }}>
+            <View style={{ gap: spacing.xs }}>
+              <Text style={{ ...typography.eyebrow, color: colors.inkMuted }}>
+                OVERALL READINESS
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.md, marginTop: spacing.xs }}>
+                <AnimatedNumber
+                  value={overallScore}
+                  suffix="%"
+                  animateOnMount
+                  style={{ ...typography.heroScore, color: colors.navy }}
+                  accessibilityLabel={`Overall readiness ${overallScore} percent`}
+                />
+                {activated.length > 0 ? (
+                  <Text
+                    style={{
+                      fontFamily: fontFamilies.sansMedium,
+                      fontSize: 13,
+                      lineHeight: 18,
+                      color:
+                        overallScore >= 70
+                          ? colors.emerald
+                          : overallScore >= 40
+                            ? colors.amberText
+                            : colors.crimson,
+                      ...tabularNums,
+                    }}
+                  >
+                    {readinessStateLabel}
+                  </Text>
+                ) : null}
+              </View>
+              <Text style={{ ...typography.bodyMedium, color: colors.inkSecondary }}>
+                {activated.length > 0
+                  ? `Across ${plural(activated.length, 'active framework', 'active frameworks')}, ${totals.implemented} of ${denominator} controls implemented.`
+                  : 'No frameworks activated yet. Activate a framework to measure readiness.'}
+              </Text>
             </View>
+
+            {/* Chamfered framework pillars with always-visible implemented/total counts */}
+            {activated.length > 0 ? (
+              <View
+                style={{
+                  borderTopWidth: 1,
+                  borderTopColor: colors.line,
+                  paddingTop: spacing.md,
+                  gap: spacing.sm,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ ...typography.caption, color: colors.inkMuted }}>
+                    FRAMEWORK PILLARS (IMPLEMENTED / TOTAL)
+                  </Text>
+                  <Pressable
+                    onPress={() => r.push('/(tabs)/frameworks')}
+                    accessibilityRole="button"
+                    accessibilityLabel="View all frameworks"
+                    style={{ minHeight: touchTarget.minSize, justifyContent: 'center', paddingHorizontal: spacing.xs }}
+                  >
+                    <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: colors.accent }}>
+                      View all
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: spacing.md, paddingRight: spacing.sm }}
+                >
+                  {activated.map((s) => (
+                    <ChamferedPillar
+                      key={s.id}
+                      id={s.id}
+                      name={s.name}
+                      score={s.score ?? 0}
+                      implemented={s.implemented ?? 0}
+                      total={s.total ?? s.applicable ?? 0}
+                      highlighted={s.id === leadingFrameworkId}
+                      onPress={() => r.push(`/(tabs)/frameworks/${s.id}`)}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : (
+              <View style={{ alignItems: 'flex-start' }}>
+                <PressableButton
+                  title="Activate framework"
+                  icon={<Plus size={16} strokeWidth={ICON_STROKE} color={colors.white} />}
+                  onPress={() => {
+                    try {
+                      r.navigate('/(tabs)/frameworks/add' as any);
+                    } catch {
+                      r.push('/(tabs)/frameworks/add' as any);
+                    }
+                  }}
+                />
+              </View>
+            )}
           </View>
-
-          {/* Legend with labels and counts */}
-          <View style={{ paddingHorizontal: spacing.md, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {segments.map(s => (
-              s.count > 0 ? (
-                <Pressable key={s.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.full }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: s.color }} />
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: colors.text }}>{s.key}</Text>
-                  <Text style={{ fontSize: 11, color: colors.textMuted }}>({s.count})</Text>
-                </Pressable>
-              ) : null
-            ))}
-          </View>
-        </Card>
-      ) : null}
-
-      {/* Risk overview */}
-      <Card style={{ gap:10 }}>
-        <View style={{ flexDirection:'row', alignItems:'center' }}>
-          <Text style={{ fontWeight:'700', flex:1 }}>Open Risks</Text>
-          <Pressable onPress={()=> r.push('/(tabs)/risks')}><Text style={{ color: colors.navy, fontSize:12, fontWeight:'600' }}>View register ›</Text></Pressable>
         </View>
-        <View style={{ flexDirection:'row', gap:8 }}>
-          {([['Critical', severityCounts.critical, colors.red], ['High', severityCounts.high, '#F97316'], ['Medium', severityCounts.medium, colors.amber], ['Low', severityCounts.low, colors.teal]] as const).map(([l, c, col]) => (
-            <View key={l} style={{ flex:1, alignItems:'center', borderWidth:1, borderColor: colors.border, borderRadius:10, paddingVertical:10, gap:2 }}>
-              <Text style={{ fontSize:20, fontWeight:'800', color: col }}>{c}</Text>
-              <Text style={{ fontSize:10, color: colors.textMuted }}>{l}</Text>
-            </View>
-          ))}
-        </View>
-      </Card>
 
-      {/* My tasks */}
-      <Card style={{ gap:8 }}>
-        <View style={{ flexDirection:'row', alignItems:'center' }}>
-          <Text style={{ fontWeight:'700', flex:1 }}>My Tasks {overdue.length ? <Text style={{ color: colors.red }}>({overdue.length} overdue)</Text> : null}</Text>
-          <Pressable onPress={()=> r.push('/(tabs)/tasks')}><Text style={{ color: colors.navy, fontSize:12, fontWeight:'600' }}>All tasks ›</Text></Pressable>
-        </View>
-        {[...overdue, ...upcoming].slice(0, 5).map((t: any) => (
-          <Pressable key={t.id} onPress={()=> r.push(`/(tabs)/tasks/${t.id}`)} style={{ flexDirection:'row', alignItems:'center', gap:8 }}>
-            <Text style={{ flex:1, fontSize:13 }} numberOfLines={1}>{t.title}</Text>
-            <Badge label={t.priority} tone={priorityTone(t.priority)} />
-            <Badge label={taskLabel(t.status)} tone={taskTone(t.status)} />
-            {t.due_date ? <Text style={{ fontSize:11, color: new Date(t.due_date).getTime() < Date.now() ? colors.red : colors.textMuted }}>{fmtDate(t.due_date)}</Text> : null}
-          </Pressable>
-        ))}
-        {!myTasks.length ? <Text style={{ color: colors.textMuted, fontSize:13 }}>No open tasks assigned to you. 🎉</Text> : null}
-      </Card>
-
-      {/* Quick actions (PRD 2.2) */}
-      <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-        <QuickAction icon="⚠️" label="Add Risk" onPress={()=> r.push('/(tabs)/risks/new')} />
-        <QuickAction icon="📁" label="Upload Evidence" onPress={()=> r.push('/evidence/upload')} />
-        <QuickAction icon="✅" label="Assign Task" onPress={()=> r.push('/(tabs)/tasks/new')} />
-        <QuickAction icon="📊" label="Framework Overview" onPress={()=> r.push('/(tabs)/frameworks')} />
-      </View>
-
-      {/* Upcoming deadlines */}
-      {deadlines.length ? (
-        <Card style={{ gap:8 }}>
-          <Text style={{ fontWeight:'700' }}>Upcoming Deadlines (14 days)</Text>
-          {deadlines.map((t: any) => {
-            const days = Math.ceil((new Date(t.due_date).getTime() - Date.now()) / 86400000);
-            const isOverdue = days < 0;
+        {/* Quiet hairline-divided KPI strip (replaces four equal floating cards) */}
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderRadius: radius.card,
+            borderWidth: 1,
+            borderColor: colors.line,
+            overflow: 'hidden',
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            ...elevation.card,
+          }}
+        >
+          {kpiCells.map((cell, idx) => {
+            const widthPercent = isWideStrip ? '25%' : '50%';
+            const hasRightBorder = isWideStrip ? idx < 3 : idx % 2 === 0;
+            const hasBottomBorder = isWideStrip ? false : idx < 2;
             return (
-              <Pressable key={t.id} onPress={()=> r.push(`/(tabs)/tasks/${t.id}`)} style={{ flexDirection:'row', alignItems:'center', gap:8 }}>
-                <Text style={{ fontSize:16 }}>{isOverdue ? '🔴' : days <= 7 ? '🟡' : '🟢'}</Text>
-                <Text style={{ flex:1, fontSize:13 }} numberOfLines={1}>{t.title}</Text>
-                <Text style={{ fontSize:11, color: isOverdue ? colors.red : colors.textMuted }}>{isOverdue ? `${Math.abs(days)}d overdue` : `${days}d`}</Text>
+              <Pressable
+                key={cell.label}
+                onPress={() => r.push(cell.route as never)}
+                accessibilityRole="button"
+                accessibilityLabel={`${cell.label}: ${cell.value}. ${cell.hint}`}
+                style={({ pressed }) => ({
+                  width: widthPercent,
+                  minHeight: 84,
+                  paddingHorizontal: spacing.lg,
+                  paddingVertical: spacing.md,
+                  borderRightWidth: hasRightBorder ? 1 : 0,
+                  borderBottomWidth: hasBottomBorder ? 1 : 0,
+                  borderColor: colors.line,
+                  backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
+                  justifyContent: 'space-between',
+                })}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs }}>
+                  <Text numberOfLines={1} style={{ flex: 1, ...typography.caption, color: colors.inkSecondary }}>
+                    {cell.label}
+                  </Text>
+                  <ArrowUpRight size={15} strokeWidth={ICON_STROKE} color={colors.inkMuted} />
+                </View>
+                <AnimatedNumber
+                  value={cell.value}
+                  style={{
+                    fontFamily: fontFamilies.displayMedium,
+                    fontSize: 24,
+                    lineHeight: 30,
+                    color: colors.navy,
+                  }}
+                />
+                <Text numberOfLines={1} style={{ fontFamily: fontFamilies.sans, fontSize: 12, lineHeight: 16, color: colors.inkMuted }}>
+                  {cell.hint}
+                </Text>
               </Pressable>
             );
           })}
-        </Card>
-      ) : null}
-
-      {/* Recent activity */}
-      <Card style={{ gap:8 }}>
-        <View style={{ flexDirection:'row', alignItems:'center' }}>
-          <Text style={{ fontWeight:'700', flex:1 }}>Recent Activity</Text>
-          <Pressable onPress={()=> r.push('/audit-log')}><Text style={{ color: colors.navy, fontSize:12, fontWeight:'600' }}>Audit log ›</Text></Pressable>
         </View>
-        {(activity ?? []).slice(0, 6).map((a: any) => (
-          <Text key={a.id} style={{ fontSize:12, color: colors.navy }}>
-            {a.actor?.full_name ?? 'Someone'} {a.action.replace(/_/g, ' ')} {a.metadata?.title ? `“${a.metadata.title}”` : a.resource_type} · {timeAgo(a.created_at)}
-          </Text>
-        ))}
-        {!activity?.length ? <Text style={{ color: colors.textMuted, fontSize:13 }}>Activity will appear as your team works.</Text> : null}
-      </Card>
 
-      {/* Workspace Quick Tools (PRD 6.1 Secondary Navigation) */}
-      <Card style={{ gap: 12, padding: spacing.md }}>
-        <Text style={{ fontWeight: '700', fontSize: 15, color: colors.navy }}>Quick Tools</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {([
-            { label: 'Evidence', icon: '🗃️', path: '/evidence', desc: 'Documents & proof' },
-            { label: 'Audits', icon: '📅', path: '/audits', desc: 'Schedules & findings' },
-            { label: 'Reports', icon: '📊', path: '/reports', desc: 'Audit readiness' },
-            { label: 'Profile', icon: '👤', path: '/profile', desc: 'Account & role' },
-          ] as const).map(l => (
+        {/* Primary actions strip (single accent CTA + quiet secondary CTA) */}
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <PressableButton
+              title="Upload evidence"
+              variant="secondary"
+              icon={<Upload size={16} strokeWidth={ICON_STROKE} color={colors.navy} />}
+              onPress={() => r.push('/evidence/upload')}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <PressableButton
+              title="Add risk"
+              variant="primary"
+              icon={<Plus size={16} strokeWidth={ICON_STROKE} color={colors.white} />}
+              onPress={() => r.push('/(tabs)/risks/new')}
+            />
+          </View>
+        </View>
+
+        {/* Control status distribution */}
+        {totals.total > 0 ? (
+          <Card style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ ...typography.h3, color: colors.navy }}>Control coverage</Text>
+              <Pressable
+                onPress={() => r.push('/(tabs)/frameworks')}
+                accessibilityRole="button"
+                style={{ minHeight: touchTarget.minSize, justifyContent: 'center', paddingHorizontal: spacing.xs }}
+              >
+                <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: colors.accent }}>
+                  All frameworks
+                </Text>
+              </Pressable>
+            </View>
+
+            <View
+              style={{
+                height: 8,
+                borderRadius: radius.sm,
+                backgroundColor: colors.surfaceSubtle,
+                overflow: 'hidden',
+                flexDirection: 'row',
+                width: '100%',
+              }}
+            >
+              {segments.map((s) =>
+                s.count > 0 ? (
+                  <View
+                    key={s.key}
+                    style={{ width: `${(s.count / totals.total) * 100}%`, height: 8, backgroundColor: s.color }}
+                  />
+                ) : null,
+              )}
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+              {segments.map((s) =>
+                s.count > 0 ? (
+                  <View key={s.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                    <View style={{ width: 8, height: 8, borderRadius: radius.sm, backgroundColor: s.color }} />
+                    <Text style={{ fontFamily: fontFamilies.sansMedium, fontSize: 12, color: colors.ink }}>
+                      {s.key}
+                    </Text>
+                    <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: colors.inkMuted, ...tabularNums }}>
+                      {s.count}
+                    </Text>
+                  </View>
+                ) : null,
+              )}
+            </View>
+          </Card>
+        ) : null}
+
+        {/* Risk exposure ledger strip */}
+        <Card style={{ padding: 0, overflow: 'hidden' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.sm,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.line,
+            }}
+          >
+            <Text style={{ ...typography.h3, color: colors.navy }}>Risk exposure</Text>
             <Pressable
-              key={l.path}
-              onPress={() => r.push(l.path as never)}
+              onPress={() => r.push('/(tabs)/risks')}
+              accessibilityRole="button"
+              style={{ minHeight: touchTarget.minSize, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+            >
+              <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: colors.accent }}>
+                Register
+              </Text>
+              <ChevronRight size={14} strokeWidth={ICON_STROKE} color={colors.accent} />
+            </Pressable>
+          </View>
+
+          <View style={{ flexDirection: 'row' }}>
+            {(
+              [
+                ['Critical', severityCounts.critical, colors.crimson],
+                ['High', severityCounts.high, colors.amberText],
+                ['Medium', severityCounts.medium, colors.accent],
+                ['Low', severityCounts.low, colors.emerald],
+              ] as const
+            ).map(([label, count, col], i) => (
+              <View
+                key={label}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  paddingVertical: spacing.md,
+                  borderRightWidth: i < 3 ? 1 : 0,
+                  borderColor: colors.line,
+                  gap: spacing.xs,
+                }}
+              >
+                <AnimatedNumber
+                  value={count}
+                  style={{
+                    fontFamily: fontFamilies.displayMedium,
+                    fontSize: 22,
+                    lineHeight: 26,
+                    color: col,
+                  }}
+                />
+                <Text style={{ fontFamily: fontFamilies.sansMedium, fontSize: 12, color: colors.inkMuted }}>
+                  {label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </Card>
+
+        {/* My Tasks */}
+        <Card style={{ padding: 0, overflow: 'hidden' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.sm,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.line,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+              <Text style={{ ...typography.h3, color: colors.navy }}>My tasks</Text>
+              {overdue.length > 0 ? (
+                <Text style={{ fontFamily: fontFamilies.monoMedium, fontSize: 12, color: colors.crimson, ...tabularNums }}>
+                  {overdue.length} overdue
+                </Text>
+              ) : null}
+            </View>
+            <Pressable
+              onPress={() => r.push('/(tabs)/tasks')}
+              accessibilityRole="button"
+              style={{ minHeight: touchTarget.minSize, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+            >
+              <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: colors.accent }}>
+                All tasks
+              </Text>
+              <ChevronRight size={14} strokeWidth={ICON_STROKE} color={colors.accent} />
+            </Pressable>
+          </View>
+
+          {myTasks.length === 0 ? (
+            <View style={{ padding: spacing.lg }}>
+              <Text style={{ ...typography.small, color: colors.inkMuted }}>
+                No open tasks assigned to you.
+              </Text>
+            </View>
+          ) : (
+            <View style={{ padding: spacing.md, gap: spacing.sm }}>
+              {[...overdue, ...upcoming].slice(0, 5).map((t: any) => {
+                const isOverdue = t.due_date && new Date(t.due_date).getTime() < Date.now();
+                return (
+                  <ExpandableCard
+                    key={t.id}
+                    accessibilityLabel={`Inspect task ${t.title}`}
+                    header={
+                      <View style={{ gap: spacing.xs }}>
+                        <Text numberOfLines={1} style={{ ...typography.bodyMedium, color: colors.navy }}>
+                          {t.title}
+                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
+                          <Badge label={t.priority} tone={priorityTone(t.priority)} />
+                          <Badge label={taskLabel(t.status)} tone={taskTone(t.status)} />
+                          {t.due_date ? (
+                            <Text
+                              style={{
+                                fontFamily: fontFamilies.mono,
+                                fontSize: 12,
+                                color: isOverdue ? colors.crimson : colors.inkMuted,
+                                ...tabularNums,
+                              }}
+                            >
+                              {fmtDate(t.due_date)}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </View>
+                    }
+                  >
+                    {t.description ? (
+                      <Text style={{ ...typography.small, color: colors.inkSecondary }}>{t.description}</Text>
+                    ) : (
+                      <Text style={{ ...typography.small, color: colors.inkMuted }}>
+                        Status: {taskLabel(t.status)} · Priority: {t.priority}
+                      </Text>
+                    )}
+                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.xs }}>
+                      <PressableButton
+                        title="Open task"
+                        size="sm"
+                        variant="secondary"
+                        onPress={() => r.push(`/(tabs)/tasks/${t.id}`)}
+                      />
+                    </View>
+                  </ExpandableCard>
+                );
+              })}
+            </View>
+          )}
+        </Card>
+
+        {/* Upcoming deadlines */}
+        {deadlines.length > 0 ? (
+          <Card style={{ padding: 0, overflow: 'hidden' }}>
+            <View
+              style={{
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.md,
+                borderBottomWidth: 1,
+                borderBottomColor: colors.line,
+              }}
+            >
+              <Text style={{ ...typography.h3, color: colors.navy }}>Upcoming deadlines (14d)</Text>
+            </View>
+            {deadlines.map((t: any, idx: number) => {
+              const days = Math.ceil((new Date(t.due_date).getTime() - Date.now()) / 86400000);
+              const isOverdue = days < 0;
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() => r.push(`/(tabs)/tasks/${t.id}`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({
+                    minHeight: touchTarget.minSize,
+                    paddingHorizontal: spacing.lg,
+                    paddingVertical: spacing.md,
+                    borderBottomWidth: idx < deadlines.length - 1 ? 1 : 0,
+                    borderBottomColor: colors.line,
+                    backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing.sm,
+                  })}
+                >
+                  {isOverdue ? (
+                    <CircleAlert size={16} strokeWidth={ICON_STROKE} color={colors.crimson} />
+                  ) : (
+                    <Clock size={16} strokeWidth={ICON_STROKE} color={days <= 7 ? colors.amberText : colors.emerald} />
+                  )}
+                  <Text numberOfLines={1} style={{ flex: 1, ...typography.bodyMedium, color: colors.ink }}>
+                    {t.title}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: fontFamilies.mono,
+                      fontSize: 12,
+                      color: isOverdue ? colors.crimson : colors.inkMuted,
+                      ...tabularNums,
+                    }}
+                  >
+                    {isOverdue ? `${Math.abs(days)}d overdue` : `${days}d`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </Card>
+        ) : null}
+
+        {/* Agentic GRC */}
+        <Card style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+            <Text style={{ ...typography.h3, color: colors.navy }}>Agent control room</Text>
+            {pendingAgentActions > 0 ? (
+              <Badge label={`${pendingAgentActions} pending`} tone="critical" />
+            ) : null}
+          </View>
+          <Text style={{ ...typography.small, color: colors.inkSecondary }}>
+            Agents inspect evidence and risks, map pentest findings, and wait for your approval before applying changes.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {(
+              [
+                { label: 'Agent inbox', Icon: Bot, path: '/agents' },
+                { label: 'Pentest', Icon: Shield, path: '/pentest' },
+                { label: 'What-If', Icon: SlidersHorizontal, path: '/simulator' },
+              ] as const
+            ).map(({ label, Icon, path }) => (
+              <Pressable
+                key={path}
+                onPress={() => r.push(path as never)}
+                accessibilityRole="button"
+                style={({ pressed }) => ({
+                  flex: 1,
+                  minHeight: 56,
+                  paddingVertical: spacing.sm,
+                  paddingHorizontal: spacing.xs,
+                  borderRadius: radius.control,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  backgroundColor: pressed ? colors.surfaceSubtle : colors.canvas,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: spacing.xs,
+                })}
+              >
+                <Icon size={18} strokeWidth={ICON_STROKE} color={colors.navy} />
+                <Text numberOfLines={1} style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: colors.navy }}>
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+
+        {/* Recent activity */}
+        <Card style={{ padding: 0, overflow: 'hidden' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.sm,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.line,
+            }}
+          >
+            <Text style={{ ...typography.h3, color: colors.navy }}>Recent activity</Text>
+            <Pressable
+              onPress={() => r.push('/audit-log')}
+              accessibilityRole="button"
+              style={{ minHeight: touchTarget.minSize, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+            >
+              <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 12, color: colors.accent }}>
+                Audit log
+              </Text>
+              <ChevronRight size={14} strokeWidth={ICON_STROKE} color={colors.accent} />
+            </Pressable>
+          </View>
+          {(activity ?? []).slice(0, 6).map((a: any, idx: number, arr: any[]) => (
+            <View
+              key={a.id}
+              style={{
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.md,
+                borderBottomWidth: idx < arr.length - 1 ? 1 : 0,
+                borderBottomColor: colors.line,
+                gap: spacing.xs,
+              }}
+            >
+              <Text style={{ ...typography.small, color: colors.ink }}>
+                {a.actor?.full_name ?? 'Someone'} {a.action.replace(/_/g, ' ')}{' '}
+                {a.metadata?.title ? `“${a.metadata.title}”` : a.resource_type}
+              </Text>
+              <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: colors.inkMuted }}>
+                {timeAgo(a.created_at)}
+              </Text>
+            </View>
+          ))}
+          {!activity?.length ? (
+            <View style={{ padding: spacing.lg }}>
+              <Text style={{ ...typography.small, color: colors.inkMuted }}>
+                Activity will appear as your team works.
+              </Text>
+            </View>
+          ) : null}
+        </Card>
+
+        {/* Workspace modules ledger */}
+        <Card style={{ padding: 0, overflow: 'hidden' }}>
+          <View
+            style={{
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.md,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.line,
+            }}
+          >
+            <Text style={{ ...typography.h3, color: colors.navy }}>Workspace modules</Text>
+          </View>
+          {(
+            [
+              { label: 'Agents', Icon: Bot, path: '/agents', desc: 'Evidence & risk approvals' },
+              { label: 'Pentest', Icon: Shield, path: '/pentest', desc: 'Findings & retesting' },
+              { label: 'What-If simulator', Icon: SlidersHorizontal, path: '/simulator', desc: 'Posture modelling' },
+              { label: 'Evidence vault', Icon: FolderCheck, path: '/evidence', desc: 'Documents & proofs' },
+              { label: 'Audits', Icon: CalendarCheck, path: '/audits', desc: 'Schedules & findings' },
+              { label: 'Reports', Icon: BarChart3, path: '/reports', desc: 'Audit readiness exports' },
+              { label: 'Profile', Icon: User, path: '/profile', desc: 'Account & role' },
+            ] as const
+          ).map(({ label, Icon, path, desc }, idx, arr) => (
+            <Pressable
+              key={path}
+              onPress={() => r.push(path as never)}
+              accessibilityRole="button"
               style={({ pressed }) => ({
-                flexBasis: '47%',
-                flexGrow: 1,
+                minHeight: 52,
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.sm,
+                borderBottomWidth: idx < arr.length - 1 ? 1 : 0,
+                borderBottomColor: colors.line,
+                backgroundColor: pressed ? colors.surfaceSubtle : colors.surface,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 10,
-                backgroundColor: pressed ? colors.lightBlue2 : '#FFFFFF',
-                borderWidth: 1,
-                borderColor: colors.border,
-                paddingHorizontal: 12,
-                paddingVertical: 12,
-                borderRadius: 14,
-                shadowColor: '#000',
-                shadowOpacity: 0.03,
-                shadowRadius: 4,
-                shadowOffset: { width: 0, height: 1 },
-                elevation: 1,
+                gap: spacing.md,
               })}
             >
-              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.lightBlue, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 18 }}>{l.icon}</Text>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: radius.control,
+                  backgroundColor: colors.navyLight,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon size={17} strokeWidth={ICON_STROKE} color={colors.navy} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '600', color: colors.navy, fontSize: 13 }} numberOfLines={1}>{l.label}</Text>
-                <Text style={{ fontSize: 10, color: colors.textMuted }} numberOfLines={1}>{l.desc}</Text>
+                <Text style={{ ...typography.bodyMedium, fontFamily: fontFamilies.sansSemiBold, color: colors.navy }} numberOfLines={1}>
+                  {label}
+                </Text>
+                <Text style={{ fontFamily: fontFamilies.sans, fontSize: 12, lineHeight: 16, color: colors.inkMuted }} numberOfLines={1}>
+                  {desc}
+                </Text>
               </View>
+              <ChevronRight size={16} strokeWidth={ICON_STROKE} color={colors.inkMuted} />
             </Pressable>
           ))}
-        </View>
-      </Card>
-    </ScrollView>
+        </Card>
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }

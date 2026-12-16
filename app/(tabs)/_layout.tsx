@@ -1,40 +1,58 @@
 import { Tabs } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GlassTabBar } from '@/components/navigation/GlassTabBar';
-import { AnimatedTabIcon } from '@/components/icons/TabIcon';
-import { useTheme } from '@/theme/ThemeProvider';
+import { PaperTabBar } from '@/components/navigation/PaperTabBar';
+import { TabIcon } from '@/components/icons/TabIcon';
+import { fontFamilies } from '@/lib/design-tokens';
 
 export default function TabLayout() {
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-
   return (
     <Tabs
-      tabBar={(props: any) => <GlassTabBar {...props} />}
+      tabBar={(props: any) => <PaperTabBar {...props} />}
       screenOptions={{
-        tabBarStyle: {
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          backgroundColor: 'transparent',
-          borderTopWidth: 0,
-          borderWidth: 0,
-          elevation: 0,
-        },
         headerShown: false,
         animation: 'shift',
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '500' as const },
+        tabBarLabelStyle: {
+          fontFamily: fontFamilies.sansMedium,
+          fontSize: 12,
+        },
       }}
     >
-      {/* THE menu — exactly five items, each once */}
-      <Tabs.Screen name="index" options={{ title: 'Dashboard', tabBarIcon: ({ focused }) => <AnimatedTabIcon name="home" focused={focused} /> }} />
-      <Tabs.Screen name="frameworks" options={{ title: 'Frameworks', tabBarIcon: ({ focused }) => <AnimatedTabIcon name="frameworks" focused={focused} /> }} />
-      <Tabs.Screen name="risks" options={{ title: 'Risks', tabBarIcon: ({ focused }) => <AnimatedTabIcon name="risks" focused={focused} /> }} />
-      <Tabs.Screen name="tasks" options={{ title: 'Tasks', tabBarIcon: ({ focused }) => <AnimatedTabIcon name="tasks" focused={focused} /> }} />
-      <Tabs.Screen name="ai" options={{ title: 'Assistant', tabBarIcon: ({ focused }) => <AnimatedTabIcon name="ai" focused={focused} /> }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Dashboard',
+          tabBarIcon: ({ color }) => <TabIcon name="home" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="frameworks"
+        options={{
+          title: 'Frameworks',
+          tabBarIcon: ({ color }) => <TabIcon name="frameworks" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="risks"
+        options={{
+          title: 'Risks',
+          tabBarIcon: ({ color }) => <TabIcon name="risks" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="tasks"
+        options={{
+          title: 'Tasks',
+          tabBarIcon: ({ color }) => <TabIcon name="tasks" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="ai"
+        options={{
+          title: 'Assistant',
+          tabBarIcon: ({ color }) => <TabIcon name="ai" color={color} />,
+        }}
+      />
 
-      {/* Detail/create routes — navigable but never shown as menu items */}
+      {/* Detail & create routes — navigable, never shown on tab bar */}
       <Tabs.Screen name="frameworks/[frameworkId]" options={{ tabBarItemStyle: { display: 'none' } }} />
       <Tabs.Screen name="frameworks/[frameworkId]/[controlId]" options={{ tabBarItemStyle: { display: 'none' } }} />
       <Tabs.Screen name="frameworks/add" options={{ tabBarItemStyle: { display: 'none' } }} />

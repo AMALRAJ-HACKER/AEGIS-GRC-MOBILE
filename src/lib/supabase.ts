@@ -9,17 +9,17 @@ const ExpoSecureStoreAdapter = {
   removeItem: (key: string) => SecureStore.deleteItemAsync(key),
 };
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+export const supabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
 const anon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
-if (!url || !anon) {
+if (!supabaseUrl || !anon) {
   console.warn(
     '[AEGIS] Supabase env vars missing. Set EXPO_PUBLIC_SUPABASE_URL and ' +
     'EXPO_PUBLIC_SUPABASE_ANON_KEY in your .env file.'
   );
 }
 
-export const supabase = createClient(url || 'https://placeholder.supabase.co', anon || 'placeholder', {
+export const supabase = createClient(supabaseUrl || 'https://placeholder.supabase.co', anon || 'placeholder', {
   auth: {
     storage: ExpoSecureStoreAdapter as any,
     autoRefreshToken: true,

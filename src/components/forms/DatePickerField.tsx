@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
-import { radius, spacing } from '@/lib/design-tokens';
+import { Pressable, Text, View } from 'react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { radius, spacing, touchTarget } from '@/lib/design-tokens';
 import { useTheme } from '@/theme/ThemeProvider';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { CalendarIcon } from '@/components/icons/ActionIcons';
 
 const MONTHS = [
@@ -76,6 +78,7 @@ export function DatePickerField({
         accessibilityRole="button"
         accessibilityLabel={label ? `${label}: ${value || placeholder}` : placeholder}
         style={{
+          minHeight: touchTarget.minSize,
           flexDirection: 'row',
           alignItems: 'center',
           gap: 10,
@@ -95,128 +98,111 @@ export function DatePickerField({
       </Pressable>
       {error ? <Text style={{ color: colors.red, fontSize: 12 }}>{error}</Text> : null}
 
-      <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
-        <Pressable
-          onPress={() => setVisible(false)}
-          style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: spacing.md }}
-        >
-          <Pressable
-            onPress={(event) => event.stopPropagation()}
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radius.xl,
-              borderWidth: 1,
-              borderColor: colors.border,
-              padding: spacing.md,
-              gap: spacing.sm,
-              width: '100%',
-              maxWidth: 420,
-              alignSelf: 'center',
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ flex: 1, fontSize: 16, fontWeight: '800', color: colors.heading }}>
-                {MONTHS[cursor.getMonth()]} {cursor.getFullYear()}
+      <BottomSheet
+        visible={visible}
+        onClose={() => setVisible(false)}
+        title={`${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}`}
+      >
+        <View style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+            <Pressable onPress={() => shiftMonth(-1)} style={navButton(colors.border)} accessibilityLabel="Previous month">
+              <ChevronLeft size={18} strokeWidth={1.75} color={colors.heading} />
+            </Pressable>
+            <Pressable onPress={() => shiftMonth(1)} style={navButton(colors.border)} accessibilityLabel="Next month">
+              <ChevronRight size={18} strokeWidth={1.75} color={colors.heading} />
+            </Pressable>
+          </View>
+
+          <View style={{ flexDirection: 'row' }}>
+            {WEEKDAYS.map((d, i) => (
+              <Text
+                key={`${d}-${i}`}
+                style={{ flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: colors.textMuted, paddingVertical: 4 }}
+              >
+                {d}
               </Text>
-              <Pressable onPress={() => shiftMonth(-1)} hitSlop={10} style={navButton(colors.border)}>
-                <Text style={{ color: colors.heading, fontWeight: '800', fontSize: 16 }}>‹</Text>
-              </Pressable>
-              <Pressable onPress={() => shiftMonth(1)} hitSlop={10} style={navButton(colors.border)}>
-                <Text style={{ color: colors.heading, fontWeight: '800', fontSize: 16 }}>›</Text>
-              </Pressable>
-            </View>
+            ))}
+          </View>
 
-            <View style={{ flexDirection: 'row' }}>
-              {WEEKDAYS.map((d, i) => (
-                <Text
-                  key={`${d}-${i}`}
-                  style={{ flex: 1, textAlign: 'center', fontSize: 10, fontWeight: '700', color: colors.textMuted, paddingVertical: 4 }}
-                >
-                  {d}
-                </Text>
-              ))}
-            </View>
-
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              {days.map((day, index) => {
-                if (!day) return <View key={`empty-${index}`} style={{ width: `${100 / 7}%`, height: 38 }} />;
-                const isSelected = !!selected && toYmd(day) === toYmd(selected);
-                const isToday = toYmd(day) === toYmd(today);
-                return (
-                  <View key={toYmd(day)} style={{ width: `${100 / 7}%`, height: 38, padding: 2 }}>
-                    <Pressable
-                      onPress={() => {
-                        onChange(toYmd(day));
-                        setVisible(false);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={toYmd(day)}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {days.map((day, index) => {
+              if (!day) return <View key={`empty-${index}`} style={{ width: `${100 / 7}%`, height: 44 }} />;
+              const isSelected = !!selected && toYmd(day) === toYmd(selected);
+              const isToday = toYmd(day) === toYmd(today);
+              return (
+                <View key={toYmd(day)} style={{ width: `${100 / 7}%`, height: 44, padding: 2 }}>
+                  <Pressable
+                    onPress={() => {
+                      onChange(toYmd(day));
+                      setVisible(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={toYmd(day)}
+                    style={{
+                      flex: 1,
+                      borderRadius: radius.sm,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isSelected ? colors.primary : isToday ? colors.surfaceAlt : 'transparent',
+                      borderWidth: isToday && !isSelected ? 1 : 0,
+                      borderColor: colors.teal,
+                    }}
+                  >
+                    <Text
                       style={{
-                        flex: 1,
-                        borderRadius: radius.sm,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: isSelected ? colors.primary : isToday ? colors.surfaceAlt : 'transparent',
-                        borderWidth: isToday && !isSelected ? 1 : 0,
-                        borderColor: colors.teal,
+                        fontSize: 13,
+                        fontWeight: isSelected || isToday ? '800' : '500',
+                        color: isSelected ? colors.onPrimary : colors.text,
                       }}
                     >
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: isSelected || isToday ? '800' : '500',
-                          color: isSelected ? colors.onPrimary : colors.text,
-                        }}
-                      >
-                        {day.getDate()}
-                      </Text>
-                    </Pressable>
-                  </View>
-                );
-              })}
-            </View>
+                      {day.getDate()}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <Pressable
+              onPress={() => {
+                onChange(toYmd(today));
+                setVisible(false);
+              }}
+              style={{ minHeight: touchTarget.minSize, justifyContent: 'center', paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.heading }}>Today</Text>
+            </Pressable>
+            <View style={{ flex: 1 }} />
+            {value ? (
               <Pressable
                 onPress={() => {
-                  onChange(toYmd(today));
+                  onChange('');
                   setVisible(false);
                 }}
-                style={{ paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt }}
+                style={{ minHeight: touchTarget.minSize, justifyContent: 'center', paddingHorizontal: 12 }}
               >
-                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.heading }}>Today</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.red }}>Clear</Text>
               </Pressable>
-              <View style={{ flex: 1 }} />
-              {value ? (
-                <Pressable
-                  onPress={() => {
-                    onChange('');
-                    setVisible(false);
-                  }}
-                  style={{ paddingVertical: 10, paddingHorizontal: 12 }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.red }}>Clear</Text>
-                </Pressable>
-              ) : null}
-              <Pressable
-                onPress={() => setVisible(false)}
-                style={{ paddingVertical: 10, paddingHorizontal: 12 }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMuted }}>Cancel</Text>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+            ) : null}
+            <Pressable
+              onPress={() => setVisible(false)}
+              style={{ minHeight: touchTarget.minSize, justifyContent: 'center', paddingHorizontal: 12 }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMuted }}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </BottomSheet>
     </View>
   );
 }
 
 function navButton(borderColor: string) {
   return {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: touchTarget.minSize,
+    height: touchTarget.minSize,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor,
     alignItems: 'center' as const,

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { ListSkeleton } from '@/components/ui/Skeleton';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Screen } from '@/components/ui/Screen';
@@ -98,10 +99,7 @@ export default function EditRisk() {
           </Text>
 
           {riskQuery.isLoading ? (
-            <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
-              <ActivityIndicator color={colors.teal} />
-              <Text style={{ color: colors.textMuted }}>Loading risk…</Text>
-            </Card>
+            <ListSkeleton rows={3} />
           ) : riskQuery.error ? (
             <Card style={{ gap: 8 }}>
               <Text style={{ fontWeight: '800', color: colors.heading }}>Could not load this risk</Text>

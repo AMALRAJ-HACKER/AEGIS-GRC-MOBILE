@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, ScrollView, Pressable, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Calendar } from 'lucide-react-native';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -17,7 +18,7 @@ import {
   type AuditRow,
 } from '@/services/api';
 import { fmtDate, logActivity } from '@/lib/format';
-import { colors, spacing, radius } from '@/lib/design-tokens';
+import { colors, fontFamilies, spacing, radius, tabularNums } from '@/lib/design-tokens';
 
 const STATUS_LABEL: Record<AuditRow['status'], string> = {
   planned: 'Planned',
@@ -75,7 +76,9 @@ function Chip({
       disabled={disabled}
       style={{
         paddingHorizontal: 12,
-        paddingVertical: 7,
+        paddingVertical: 10,
+        minHeight: 44,
+        justifyContent: 'center',
         borderRadius: 999,
         borderWidth: 1,
         borderColor: active ? colors.navy : colors.border,
@@ -83,7 +86,7 @@ function Chip({
         opacity: disabled ? 0.6 : 1,
       }}
     >
-      <Text style={{ fontSize: 11, fontWeight: '600', color: active ? 'white' : colors.textMuted }}>{label}</Text>
+      <Text style={{ fontSize: 12, fontWeight: '600', color: active ? 'white' : colors.textMuted }}>{label}</Text>
     </Pressable>
   );
 }
@@ -236,9 +239,12 @@ export default function AuditDetail() {
             <Badge label={STATUS_LABEL[audit.status] ?? 'Unknown'} tone={statusTone(audit.status)} />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-            <Text style={{ fontSize: 12, color: colors.textMuted }}>📅 {schedule}</Text>
-            <Text style={{ fontSize: 12, color: colors.textMuted }}>· {pct}% complete</Text>
-            <Text style={{ fontSize: 12, color: colors.textMuted }}>· {openCount} open finding{openCount === 1 ? '' : 's'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Calendar size={14} strokeWidth={1.75} color={colors.textMuted} />
+              <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: fontFamilies.mono, ...tabularNums }}>{schedule}</Text>
+            </View>
+            <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: fontFamilies.mono, ...tabularNums }}>· {pct}% complete</Text>
+            <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: fontFamilies.mono, ...tabularNums }}>· {openCount} open finding{openCount === 1 ? '' : 's'}</Text>
           </View>
         </View>
 
@@ -278,14 +284,14 @@ export default function AuditDetail() {
 
         {audit.scope ? (
           <Card style={{ gap: 6 }}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.5 }}>SCOPE</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.5, fontFamily: fontFamilies.mono }}>SCOPE</Text>
             <Text style={{ fontSize: 13, lineHeight: 20, color: colors.text }}>{audit.scope}</Text>
           </Card>
         ) : null}
 
         {audit.objectives ? (
           <Card style={{ gap: 6 }}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.5 }}>OBJECTIVES</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.5, fontFamily: fontFamilies.mono }}>OBJECTIVES</Text>
             <Text style={{ fontSize: 13, lineHeight: 20, color: colors.text }}>{audit.objectives}</Text>
           </Card>
         ) : null}
@@ -318,11 +324,11 @@ export default function AuditDetail() {
                     tone={String(f.status ?? '').toLowerCase() === 'closed' ? 'success' : 'warning'}
                   />
                   {f.remediation_deadline ? (
-                    <Text style={{ fontSize: 11, color: colors.textMuted }}>Due {fmtDate(f.remediation_deadline)}</Text>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: fontFamilies.mono, ...tabularNums }}>Due {fmtDate(f.remediation_deadline)}</Text>
                   ) : null}
                   {String(f.status ?? '').toLowerCase() !== 'closed' ? (
-                    <Pressable onPress={() => resolveFinding(f)} disabled={saving} hitSlop={6}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.teal }}>Mark closed</Text>
+                    <Pressable onPress={() => resolveFinding(f)} disabled={saving} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.teal }}>Mark closed</Text>
                     </Pressable>
                   ) : null}
                 </View>
@@ -340,7 +346,7 @@ export default function AuditDetail() {
         <Card style={{ gap: spacing.md }}>
           <View>
             <Text style={{ fontWeight: '800', fontSize: 15, color: colors.navy }}>Record a Finding</Text>
-            <Text style={{ fontSize: 11, color: colors.textMuted }}>Log gaps, non-conformities, and corrective actions.</Text>
+            <Text style={{ fontSize: 12, color: colors.textMuted }}>Log gaps, non-conformities, and corrective actions.</Text>
           </View>
 
           {findingError ? (

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
+import { FileText, FolderOpen } from 'lucide-react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -183,8 +184,10 @@ export default function UploadEvidence() {
                     }}
                     resizeMode="contain"
                   />
+                ) : file ? (
+                  <FileText size={36} strokeWidth={1.75} color={colors.teal} />
                 ) : (
-                  <Text style={{ fontSize: 36 }}>{file ? '📄' : '📁'}</Text>
+                  <FolderOpen size={36} strokeWidth={1.75} color={colors.textMuted} />
                 )}
 
                 <View style={{ alignItems: 'center', gap: 4 }}>
@@ -334,7 +337,7 @@ export default function UploadEvidence() {
               />
             </View>
 
-            <Text style={{ color: colors.textMuted, fontSize: 11.5, textAlign: 'center', marginTop: 4 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 4 }}>
               Stored in encrypted organization storage · Only authorized members can view.
             </Text>
           </ScrollView>

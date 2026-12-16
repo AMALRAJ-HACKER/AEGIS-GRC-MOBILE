@@ -11,8 +11,9 @@ export interface OrgContext {
 }
 
 /** Current user's active organization, role, and profile — the context every screen needs. */
-export function useCurrentOrg(){
+export function useCurrentOrg(enabled = true){
   return useQuery({
+    enabled,
     queryKey: ['currentOrg'],
     queryFn: async (): Promise<OrgContext> => {
       const { data: { user } } = await supabase.auth.getUser();

@@ -109,11 +109,11 @@ function Scale({
               </Text>
               <Text
                 style={{
-                  fontSize: 8,
-                  lineHeight: 10,
+                  fontSize: 12,
+                  lineHeight: 15,
                   textAlign: 'center',
                   color: active ? colors.onPrimary : colors.text,
-                  opacity: active ? 0.78 : 1,
+                  opacity: active ? 0.85 : 1,
                 }}
               >
                 {hints[n - 1]}
@@ -294,7 +294,7 @@ export function RiskForm({
       <Card style={{ gap: spacing.md }}>
         <View style={{ gap: 2 }}>
           <Text style={{ fontWeight: '800', fontSize: 15, color: colors.heading }}>Basic Info</Text>
-          <Text style={{ fontSize: 11, color: colors.textMuted }}>Name the risk and describe what could happen.</Text>
+          <Text style={{ fontSize: 12, color: colors.textMuted }}>Name the risk and describe what could happen.</Text>
         </View>
 
         <Input
@@ -334,7 +334,7 @@ export function RiskForm({
                     backgroundColor: active ? colors.primary : colors.surface,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: active ? colors.onPrimary : colors.text }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: active ? colors.onPrimary : colors.text }}>
                     {c}
                   </Text>
                 </Pressable>
@@ -347,7 +347,7 @@ export function RiskForm({
       <Card style={{ gap: spacing.md }}>
         <View style={{ gap: 2 }}>
           <Text style={{ fontWeight: '800', fontSize: 15, color: colors.heading }}>Ownership & Status</Text>
-          <Text style={{ fontSize: 11, color: colors.textMuted }}>Assign an accountable owner and track treatment state.</Text>
+          <Text style={{ fontSize: 12, color: colors.textMuted }}>Assign an accountable owner and track treatment state.</Text>
         </View>
 
         <View style={{ gap: 6 }}>
@@ -371,13 +371,13 @@ export function RiskForm({
                     backgroundColor: active ? colors.primary : colors.surface,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: active ? colors.onPrimary : colors.text }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: active ? colors.onPrimary : colors.text }}>
                     {label}
                   </Text>
                 </Pressable>
               );
             })}
-            {!members?.length ? <Text style={{ fontSize: 11, color: colors.textMuted }}>Loading team…</Text> : null}
+            {!members?.length ? <Text style={{ fontSize: 12, color: colors.textMuted }}>Loading team…</Text> : null}
           </View>
         </View>
 
@@ -401,7 +401,7 @@ export function RiskForm({
                     backgroundColor: active ? colors.primary : colors.surface,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: active ? colors.onPrimary : colors.text }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: active ? colors.onPrimary : colors.text }}>
                     {riskStatusLabel(s)}
                   </Text>
                 </Pressable>
@@ -415,7 +415,7 @@ export function RiskForm({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '800', fontSize: 15, color: colors.heading }}>Inherent Risk</Text>
-            <Text style={{ fontSize: 11, color: colors.textMuted }}>Likelihood × Impact before controls</Text>
+            <Text style={{ fontSize: 12, color: colors.textMuted }}>Likelihood × Impact before controls</Text>
           </View>
           <Badge label={inherentSeverity} tone={severityTone(inherentSeverity)} />
         </View>
@@ -439,7 +439,7 @@ export function RiskForm({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '800', fontSize: 15, color: colors.heading }}>Residual Risk</Text>
-            <Text style={{ fontSize: 11, color: colors.textMuted }}>Score again after existing safeguards</Text>
+            <Text style={{ fontSize: 12, color: colors.textMuted }}>Score again after existing safeguards</Text>
           </View>
           <Badge label={residualSeverity} tone={severityTone(residualSeverity)} />
         </View>
@@ -462,7 +462,7 @@ export function RiskForm({
       <Card style={{ gap: spacing.md }}>
         <View style={{ gap: 2 }}>
           <Text style={{ fontWeight: '800', fontSize: 15, color: colors.heading }}>Linked Controls</Text>
-          <Text style={{ fontSize: 11, color: colors.textMuted }}>
+          <Text style={{ fontSize: 12, color: colors.textMuted }}>
             Optional — connect this risk to the controls that treat it.
           </Text>
         </View>
@@ -489,7 +489,7 @@ export function RiskForm({
               >
                 <Text
                   numberOfLines={1}
-                  style={{ fontSize: 10, fontWeight: '600', color: active ? colors.onPrimary : colors.text }}
+                  style={{ fontSize: 12, fontWeight: '600', color: active ? colors.onPrimary : colors.text }}
                 >
                   {fw ? `${fw} · ` : ''}{code}
                 </Text>
@@ -498,7 +498,7 @@ export function RiskForm({
           })}
         </View>
         {!(assessments ?? []).length ? (
-          <Text style={{ fontSize: 11, color: colors.textMuted }}>Activate a framework to link controls.</Text>
+          <Text style={{ fontSize: 12, color: colors.textMuted }}>Activate a framework to link controls.</Text>
         ) : null}
       </Card>
 

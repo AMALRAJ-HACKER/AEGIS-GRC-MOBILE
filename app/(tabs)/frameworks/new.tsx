@@ -177,14 +177,16 @@ export default function NewFramework() {
                     onPress={() => setField('category', c)}
                     style={{
                       paddingHorizontal: 12,
-                      paddingVertical: 7,
+                      paddingVertical: 10,
+                      minHeight: 44,
+                      justifyContent: 'center',
                       borderRadius: 999,
                       borderWidth: 1,
                       borderColor: active ? colors.navy : colors.border,
                       backgroundColor: active ? colors.navy : colors.white,
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: active ? 'white' : colors.textMuted }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: active ? 'white' : colors.textMuted }}>
                       {c}
                     </Text>
                   </Pressable>
@@ -214,14 +216,16 @@ export default function NewFramework() {
                     onPress={() => setField('status', s)}
                     style={{
                       paddingHorizontal: 12,
-                      paddingVertical: 7,
+                      paddingVertical: 10,
+                      minHeight: 44,
+                      justifyContent: 'center',
                       borderRadius: 999,
                       borderWidth: 1,
                       borderColor: active ? colors.navy : colors.border,
                       backgroundColor: active ? colors.navy : colors.white,
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: active ? 'white' : colors.textMuted }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: active ? 'white' : colors.textMuted }}>
                       {s}
                     </Text>
                   </Pressable>

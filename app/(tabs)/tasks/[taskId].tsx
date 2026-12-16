@@ -7,9 +7,10 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Modal,
   StyleSheet,
 } from 'react-native';
+import { Check, Clock, Play, X } from 'lucide-react-native';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
@@ -20,10 +21,9 @@ import { Screen } from '@/components/ui/Screen';
 import { SwipeBackContainer } from '@/components/navigation/SwipeBackContainer';
 import { useCurrentOrg } from '@/hooks/useOrg';
 import { useResponsive } from '@/lib/responsive';
-import { useCelebration } from '@/components/motion/Celebration';
 import { fetchTasks, updateTask, addComment, fetchComments } from '@/services/api';
 import { fmtDate, taskLabel, taskTone, priorityTone, logActivity, notify, timeAgo } from '@/lib/format';
-import { spacing } from '@/lib/design-tokens';
+import { colors as tokenColors, fontFamilies, spacing, tabularNums } from '@/lib/design-tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons/ActionIcons';
 
@@ -32,9 +32,8 @@ export default function TaskDetail() {
   const r = useRouter();
   const qc = useQueryClient();
   const { data: org } = useCurrentOrg();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { topInset, bottomInset, hPad, maxContent } = useResponsive();
-  const celebrate = useCelebration();
 
   const [saving, setSaving] = useState(false);
   const [comment, setComment] = useState('');
@@ -85,11 +84,6 @@ export default function TaskDetail() {
           'task',
           task.id,
         );
-      }
-      if (fields.status === 'done') {
-        celebrate({ title: 'Task closed', subtitle: task.title });
-      } else if (fields.status === 'approved') {
-        celebrate({ title: 'Task approved', subtitle: task.title });
       }
       qc.invalidateQueries({ queryKey: ['tasks'] });
     } catch (e: any) {
@@ -201,8 +195,8 @@ export default function TaskDetail() {
                     backgroundColor: colors.surfaceAlt,
                   }}
                 >
-                  <Text style={{ fontSize: 11, color: colors.textMuted }}>Assigned:</Text>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.heading }}>
+                  <Text style={{ fontSize: 12, color: colors.textMuted }}>Assigned:</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.heading }}>
                     {task.assignee?.full_name ?? 'Unassigned'}
                   </Text>
                 </View>
@@ -214,13 +208,13 @@ export default function TaskDetail() {
                       alignItems: 'center',
                       gap: 4,
                       paddingHorizontal: 8,
-                      paddingVertical: 3,
+                      paddingVertical: 4,
                       borderRadius: 6,
                       backgroundColor: colors.surfaceAlt,
                     }}
                   >
-                    <Text style={{ fontSize: 11, color: colors.textMuted }}>Due:</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: colors.heading }}>
+                    <Text style={{ fontSize: 12, color: colors.textMuted }}>Due:</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.heading, fontFamily: fontFamilies.mono, ...tabularNums }}>
                       {fmtDate(task.due_date)}
                     </Text>
                   </View>
@@ -233,13 +227,13 @@ export default function TaskDetail() {
                       alignItems: 'center',
                       gap: 4,
                       paddingHorizontal: 8,
-                      paddingVertical: 3,
+                      paddingVertical: 4,
                       borderRadius: 6,
                       backgroundColor: colors.surfaceAlt,
                     }}
                   >
-                    <Text style={{ fontSize: 11, color: colors.textMuted }}>Created:</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.text }}>
+                    <Text style={{ fontSize: 12, color: colors.textMuted }}>Created:</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text, fontFamily: fontFamilies.mono, ...tabularNums }}>
                       {fmtDate(task.created_at)}
                     </Text>
                   </View>
@@ -253,15 +247,15 @@ export default function TaskDetail() {
                 style={{
                   padding: 12,
                   gap: 4,
-                  backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : '#FEF3C7',
-                  borderColor: isDark ? 'rgba(245,158,11,0.3)' : '#FDE68A',
+                  backgroundColor: tokenColors.amberLight,
+                  borderColor: tokenColors.amber,
                   borderWidth: 1,
                 }}
               >
-                <Text style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#FBBF24' : '#B45309' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: tokenColors.amberText }}>
                   Review Note
                 </Text>
-                <Text style={{ fontSize: 13, lineHeight: 19, color: isDark ? '#FDE68A' : '#78350F' }}>
+                <Text style={{ fontSize: 13, lineHeight: 19, color: tokenColors.ink }}>
                   {task.review_note}
                 </Text>
               </Card>
@@ -271,7 +265,7 @@ export default function TaskDetail() {
             <Card style={{ padding: 14, gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ fontSize: 14, fontWeight: '800', color: colors.heading }}>Workflow</Text>
-                <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                <Text style={{ fontSize: 12, color: colors.textMuted }}>
                   Current: {taskLabel(s)}
                 </Text>
               </View>
@@ -279,7 +273,8 @@ export default function TaskDetail() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                 {s === 'todo' && (
                   <Button
-                    title="▶ Start Work"
+                    title="Start Work"
+                    icon={<Play size={14} strokeWidth={1.75} color={tokenColors.white} />}
                     loading={saving}
                     onPress={() => act({ status: 'in_progress' }, 'task_started')}
                   />
@@ -309,12 +304,14 @@ export default function TaskDetail() {
                 {s === 'pending_review' && isReviewer && (
                   <>
                     <Button
-                      title="✓ Approve"
+                      title="Approve"
+                      icon={<Check size={14} strokeWidth={1.75} color={tokenColors.white} />}
                       loading={saving}
                       onPress={() => act({ status: 'approved', review_note: 'Approved' }, 'task_approved')}
                     />
                     <Button
-                      title="✕ Reject"
+                      title="Reject"
+                      icon={<X size={14} strokeWidth={1.75} color={tokenColors.navy} />}
                       variant="secondary"
                       loading={saving}
                       onPress={() => setRejectModalOpen(true)}
@@ -325,21 +322,26 @@ export default function TaskDetail() {
                 {s === 'pending_review' && !isReviewer && (
                   <View
                     style={{
-                      paddingVertical: 6,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      paddingVertical: 8,
                       paddingHorizontal: 10,
                       borderRadius: 8,
                       backgroundColor: colors.surfaceAlt,
                     }}
                   >
+                    <Clock size={14} strokeWidth={1.75} color={tokenColors.inkMuted} />
                     <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                      ⏳ Waiting for administrator or analyst review…
+                      Waiting for administrator or analyst review…
                     </Text>
                   </View>
                 )}
 
                 {s === 'approved' && (
                   <Button
-                    title="✓ Close Task"
+                    title="Close Task"
+                    icon={<Check size={14} strokeWidth={1.75} color={tokenColors.white} />}
                     loading={saving}
                     onPress={() => act({ status: 'done' }, 'task_closed')}
                   />
@@ -356,14 +358,20 @@ export default function TaskDetail() {
                 {s === 'done' && (
                   <View
                     style={{
-                      paddingVertical: 6,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      paddingVertical: 8,
                       paddingHorizontal: 10,
                       borderRadius: 8,
-                      backgroundColor: isDark ? 'rgba(16,185,129,0.12)' : '#ECFDF5',
+                      backgroundColor: tokenColors.emeraldLight,
+                      borderWidth: 1,
+                      borderColor: tokenColors.emerald,
                     }}
                   >
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#34D399' : '#059669' }}>
-                      ✓ Task closed and verified.
+                    <Check size={14} strokeWidth={1.75} color={tokenColors.emerald} />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: tokenColors.emerald }}>
+                      Task closed and verified.
                     </Text>
                   </View>
                 )}
@@ -399,7 +407,7 @@ export default function TaskDetail() {
                       }}
                     >
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? colors.teal : '#0284C7' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: tokenColors.accent, fontFamily: fontFamilies.mono }}>
                           CONTROL {task.assessment.framework_controls.control_id}
                         </Text>
                         <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
@@ -426,7 +434,7 @@ export default function TaskDetail() {
                       }}
                     >
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: '#F97316' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: tokenColors.amberText, fontFamily: fontFamilies.mono }}>
                           LINKED RISK
                         </Text>
                         <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
@@ -496,7 +504,7 @@ export default function TaskDetail() {
                         <Text style={{ fontSize: 12, fontWeight: '800', color: colors.heading }}>
                           {c.user?.full_name ?? 'Staff member'}
                         </Text>
-                        <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                        <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: fontFamilies.mono }}>
                           {timeAgo(c.created_at)}
                         </Text>
                       </View>
@@ -515,63 +523,38 @@ export default function TaskDetail() {
           </ScrollView>
         </KeyboardAvoidingView>
 
-        {/* Reject Modal */}
-        <Modal
+        {/* Reject Sheet */}
+        <BottomSheet
           visible={rejectModalOpen}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setRejectModalOpen(false)}
+          onClose={() => setRejectModalOpen(false)}
+          title="Reject Task"
         >
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: 'rgba(0,0,0,0.5)',
-              justifyContent: 'center',
-              alignItems: 'center',
-              padding: 20,
-            }}
-          >
-            <View
-              style={{
-                width: '100%',
-                maxWidth: 400,
-                backgroundColor: colors.surface,
-                borderRadius: 14,
-                padding: 18,
-                gap: 12,
-                borderWidth: 1,
-                borderColor: colors.border,
-              }}
-            >
-              <Text style={{ fontSize: 16, fontWeight: '800', color: colors.heading }}>
-                Reject Task
-              </Text>
-              <Text style={{ fontSize: 13, color: colors.textMuted }}>
-                Provide feedback or instructions explaining why this task is being rejected back to in-progress.
-              </Text>
-              <Input
-                value={rejectReason}
-                onChangeText={setRejectReason}
-                multiline
-                numberOfLines={3}
-                placeholder="Reason for rejection (optional)…"
+          <View style={{ gap: 12 }}>
+            <Text style={{ fontSize: 13, color: colors.textMuted }}>
+              Provide feedback or instructions explaining why this task is being rejected back to in-progress.
+            </Text>
+            <Input
+              value={rejectReason}
+              onChangeText={setRejectReason}
+              multiline
+              numberOfLines={3}
+              placeholder="Reason for rejection (optional)…"
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+              <Button
+                title="Cancel"
+                variant="secondary"
+                size="sm"
+                onPress={() => setRejectModalOpen(false)}
               />
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <Button
-                  title="Cancel"
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => setRejectModalOpen(false)}
-                />
-                <Button
-                  title="Confirm Reject"
-                  size="sm"
-                  onPress={handleConfirmReject}
-                />
-              </View>
+              <Button
+                title="Confirm Reject"
+                size="sm"
+                onPress={handleConfirmReject}
+              />
             </View>
           </View>
-        </Modal>
+        </BottomSheet>
       </SwipeBackContainer>
     </Screen>
   );

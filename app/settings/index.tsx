@@ -1,3 +1,8 @@
+import { GitHubConnection } from '@/components/settings/GitHubConnection';
+import { AwsConnection } from '@/components/settings/AwsConnection';
+import { hasFetchError } from '@/lib/checkEngine/presentation';
+import { stripSensitiveFields } from '@/lib/checkEngine';
+import { CheckSummary } from '@/components/ui/CheckSummary';
 import { useState, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, Alert, Switch, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -11,8 +16,14 @@ import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { useCurrentOrg } from '@/hooks/useOrg';
 import { fetchMembers, createInvitation, updateOrg, updateProfile } from '@/services/api';
-import { supabase } from '@/lib/supabase';
-import { colors, spacing } from '@/lib/design-tokens';
+import { getMfaStatus } from '@/lib/mfa';
+import { logActivity } from '@/lib/format';
+import { fetchCheckResultsForOrg, type StoredCheckResult } from '@/services/checkEngine';
+import { supabase, supabaseUrl } from '@/lib/supabase';
+import { environmentBadge } from '@/lib/githubEnvironment';
+import { colors, fontFamilies, spacing, touchTarget, typography } from '@/lib/design-tokens';
+import { Plug, ChevronLeft } from 'lucide-react-native';
+import { TabIndicator } from '@/components/motion/TabIndicator';
 
 type Tab = 'general' | 'team' | 'notifications' | 'integrations';
 const TABS: { key: Tab; label: string }[] = [
@@ -64,6 +75,51 @@ export default function Settings(){
     enabled: !!org?.orgId, queryKey: ['members', org?.orgId], queryFn: () => fetchMembers(org!.orgId),
   });
 
+  const [selectedEvidence, setSelectedEvidence] = useState<StoredCheckResult | null>(null);
+  const [savingMfaPolicy, setSavingMfaPolicy] = useState(false);
+
+  const requireAdminMfa = Boolean(org?.org?.require_admin_mfa);
+
+  const toggleAdminMfaPolicy = async (next: boolean) => {
+    if (!org?.orgId || !isAdmin) return;
+    setSavingMfaPolicy(true);
+    try {
+      if (next) {
+        const mfa = await getMfaStatus();
+        if (mfa.verifiedTotpFactors.length === 0 || mfa.currentLevel !== 'aal2') {
+          Alert.alert(
+            'Enroll MFA first',
+            'Enable and verify your own authenticator factor in My Profile before requiring MFA for all org admins.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Open My Profile', onPress: () => r.push('/profile') },
+            ],
+          );
+          return;
+        }
+      }
+      await updateOrg(org.orgId, { require_admin_mfa: next });
+      await qc.invalidateQueries({ queryKey: ['currentOrg'] });
+      await qc.invalidateQueries({ queryKey: ['activity'] });
+      Alert.alert(
+        'Security setting saved',
+        next
+          ? 'Multi-factor authentication is now required for all organization admins.'
+          : 'Admin MFA enforcement has been disabled.',
+      );
+    } catch (e: any) {
+      Alert.alert('Update failed', e?.message ?? 'Could not update MFA setting.');
+    } finally {
+      setSavingMfaPolicy(false);
+    }
+  };
+
+  const { data: checkResults } = useQuery({
+    enabled: !!org?.orgId && tab === 'integrations',
+    queryKey: ['checkResults', org?.orgId],
+    queryFn: () => fetchCheckResultsForOrg(org!.orgId),
+  });
+
   const logout = async () => {
     try { await supabase.auth.signOut(); } catch (e:any) { console.warn('[AEGIS] signOut error (continuing to login):', e?.message); }
     r.replace('/(auth)/login');
@@ -76,6 +132,7 @@ export default function Settings(){
     try {
       await updateOrg(org.orgId, { name: gName.trim(), industry: gIndustry || null, country: gCountry || null, timezone: gTz || null });
       qc.invalidateQueries({ queryKey: ['currentOrg'] });
+      qc.invalidateQueries({ queryKey: ['activity'] });
       Alert.alert('Saved', 'Organization settings updated.');
     } catch (e: any) { Alert.alert('Save failed', e?.message ?? 'Try again.'); }
     finally { setSaving(false); }
@@ -88,8 +145,10 @@ export default function Settings(){
     setSaving(true);
     try {
       const inv = await createInvitation(org.orgId, email, inviteRole, org.userId);
+      await logActivity(org.orgId, 'invitation_created', 'system', inv.id ?? org.orgId, { role: inviteRole });
       setInviteToken(inv.token); setInviteEmail('');
       await Clipboard.setStringAsync(String(inv.token));
+      qc.invalidateQueries({ queryKey: ['activity'] });
       Alert.alert('Invitation created', `Invite token copied. Share it with ${email} so they can sign up and join as ${inviteRole.replace('_',' ')}.`);
     } catch (e: any) { Alert.alert('Invite failed', e?.message ?? 'Try again.'); }
     finally { setSaving(false); }
@@ -100,8 +159,12 @@ export default function Settings(){
     setSaving(true);
     try {
       await updateProfile(org.userId, { notification_prefs: P });
+      if (org.orgId) {
+        await logActivity(org.orgId, 'notification_prefs_updated', 'system', org.userId, { prefs: P });
+      }
       setLocalPrefs(P);
       qc.invalidateQueries({ queryKey: ['currentOrg'] });
+      qc.invalidateQueries({ queryKey: ['activity'] });
       Alert.alert('Saved', 'Notification preferences updated.');
     } catch (e: any) { Alert.alert('Save failed', e?.message ?? 'Try again.'); }
     finally { setSaving(false); }
@@ -112,19 +175,19 @@ export default function Settings(){
       <KeyboardAvoidingView behavior={Platform.OS==='ios' ? 'padding' : undefined} style={{ flex:1 }}>
         <ScrollView contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}>
           <View style={{ flexDirection:'row', alignItems:'center', gap:10 }}>
-            <Pressable onPress={()=> r.back()}><Text style={{ color: colors.navy, fontWeight:'600' }}>‹ Back</Text></Pressable>
-            <Text style={{ fontSize:24, fontWeight:'800', color: colors.navy, flex:1 }}>Settings</Text>
-            <Button title="My Profile" variant="secondary" onPress={()=> r.push('/profile')} />
+            <Pressable onPress={()=> r.back()} style={{ minHeight: touchTarget.minSize, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <ChevronLeft size={18} strokeWidth={1.75} color={colors.navy} />
+              <Text style={{ color: colors.navy, fontFamily: fontFamilies.sansSemiBold, fontSize: 14 }}>Back</Text>
+            </Pressable>
+            <Text style={{ ...typography.h2, color: colors.navy, flex:1 }}>Settings</Text>
+            <Badge
+              label={environmentBadge(supabaseUrl).label}
+              tone={environmentBadge(supabaseUrl).label === 'PRODUCTION' ? 'critical' : 'info'}
+            />
+            <Button title="My Profile" variant="secondary" size="sm" onPress={()=> r.push('/profile')} />
           </View>
 
-          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:6 }}>
-            {TABS.map(x => (
-              <Pressable key={x.key} onPress={()=> setTab(x.key)}
-                style={{ paddingHorizontal:13, paddingVertical:7, borderRadius:999, borderWidth:1, borderColor: tab===x.key? colors.navy: colors.border, backgroundColor: tab===x.key? colors.navy: colors.white }}>
-                <Text style={{ fontSize:12, fontWeight:'600', color: tab===x.key? 'white': colors.textMuted }}>{x.label}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <TabIndicator activeKey={tab} onChange={(k) => setTab(k as Tab)} items={TABS} />
 
           {/* ---------------- General ---------------- */}
           {tab === 'general' && (
@@ -135,18 +198,38 @@ export default function Settings(){
               <Input label="Country" value={gCountry} onChangeText={setGCountry} editable={isAdmin} placeholder="India" />
               <Input label="Timezone" value={gTz} onChangeText={setGTz} editable={isAdmin} placeholder="Asia/Kolkata" />
               {isAdmin ? <Button title="Save Organization" loading={saving} onPress={saveGeneral} /> : null}
-              <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', padding:spacing.md }}>
-                <Text style={{ fontSize:12, color: colors.textMuted }}>Dark mode</Text>
+              <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.xs }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 14, color: colors.navy }}>
+                    Require MFA for Org Admins
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.textMuted, lineHeight: 17 }}>
+                    Enforces Supabase Auth TOTP (AAL2) for super admins and organization admins before entering the workspace.
+                  </Text>
+                </View>
                 <Switch
-                  value={themeMode === 'dark'}
-                  onValueChange={v => {
-                    const mode = v ? 'dark' : 'light';
-                    setThemeMode(mode);
-                    AsyncStorage.setItem('themeMode', mode);
-                  }}
+                  value={requireAdminMfa}
+                  disabled={!isAdmin || savingMfaPolicy}
+                  onValueChange={toggleAdminMfaPolicy}
                   trackColor={{ true: colors.navy, false: '#CBD5E1' }}
                 />
               </View>
+              {/* Dark mode toggle intentionally hidden while app is light-mode only (keep logic above). */}
+              {false && (
+                <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', padding:spacing.md }}>
+                  <Text style={{ fontSize:12, color: colors.textMuted }}>Dark mode</Text>
+                  <Switch
+                    value={themeMode === 'dark'}
+                    onValueChange={v => {
+                      const mode = v ? 'dark' : 'light';
+                      setThemeMode(mode);
+                      AsyncStorage.setItem('themeMode', mode);
+                    }}
+                    trackColor={{ true: colors.navy, false: '#CBD5E1' }}
+                  />
+                </View>
+              )}
               </Card>
           )}
 
@@ -159,7 +242,7 @@ export default function Settings(){
                   <View key={m.id} style={{ flexDirection:'row', alignItems:'center', gap:8, paddingVertical:6, borderBottomWidth:1, borderColor:'#F1F5F9' }}>
                     <View style={{ flex:1 }}>
                       <Text style={{ fontWeight:'600', fontSize:14 }}>{m.profile?.full_name ?? m.profile?.email ?? 'Member'}</Text>
-                      <Text style={{ fontSize:11, color: colors.textMuted }}>{m.profile?.email ?? ''}{m.profile?.job_title ? ` · ${m.profile.job_title}` : ''}</Text>
+                      <Text style={{ fontSize:12, color: colors.textMuted }}>{m.profile?.email ?? ''}{m.profile?.job_title ? ` · ${m.profile.job_title}` : ''}</Text>
                     </View>
                     <Badge label={m.role.replace('_',' ')} tone={m.role.includes('admin') ? 'info' : 'default'} />
                     <Badge label={m.status} tone={m.status === 'active' ? 'success' : 'warning'} />
@@ -177,14 +260,14 @@ export default function Settings(){
                     <View style={{ flexDirection:'row', flexWrap:'wrap', gap:6 }}>
                       {ROLES.map(role => (
                         <Pressable key={role} onPress={()=> setInviteRole(role)}
-                          style={{ paddingHorizontal:11, paddingVertical:6, borderRadius:999, borderWidth:1, borderColor: inviteRole===role? colors.navy: colors.border, backgroundColor: inviteRole===role? colors.navy: colors.white }}>
-                          <Text style={{ fontSize:11, fontWeight:'600', color: inviteRole===role? 'white': colors.textMuted }}>{role.replace('_',' ')}</Text>
+                          style={{ minHeight: touchTarget.minSize, justifyContent: 'center', paddingHorizontal:12, borderRadius:8, borderWidth:1, borderColor: inviteRole===role? colors.navy: colors.border, backgroundColor: inviteRole===role? colors.navy: colors.white }}>
+                          <Text style={{ fontSize:12, fontWeight:'600', color: inviteRole===role? 'white': colors.textMuted }}>{role.replace('_',' ')}</Text>
                         </Pressable>
                       ))}
                     </View>
                   </View>
                   <Button title="Create Invitation" loading={saving} onPress={invite} />
-                  {inviteToken ? <Text style={{ fontSize:11, color: colors.textMuted }}>Token (copied): {inviteToken}</Text> : null}
+                  {inviteToken ? <Text style={{ fontFamily: fontFamilies.mono, fontSize:12, color: colors.textMuted }}>Token (copied): {inviteToken}</Text> : null}
                 </Card>
               ) : null}
             </View>
@@ -207,15 +290,55 @@ export default function Settings(){
 
           {/* ---------------- Integrations ---------------- */}
           {tab === 'integrations' && (
-            <View style={{ gap:10 }}>
+            <View style={{ gap:12 }}>
+              {org?.orgId && org.userId ? (
+                <GitHubConnection
+                  key={org.orgId + org.userId}
+                  orgId={org.orgId}
+                  userId={org.userId}
+                  userEmail={org.profile?.email}
+                  isPlatformOwnerFlag={org.profile?.is_platform_owner}
+                  admin={isAdmin}
+                />
+              ) : null}
+
+              {org?.orgId ? <AwsConnection key={org.orgId} orgId={org.orgId} admin={isAdmin} /> : null}
+
+              {(checkResults?.length ?? 0) > 0 ? (
+                <Card style={{ gap: 8 }}>
+                  <Text style={{ fontWeight: '800', fontSize: 14, color: colors.navy }}>Recent Check Results</Text>
+                  {(checkResults ?? []).slice(0, 12).map((res) => (
+                    <View key={res.id} style={{ gap: 4 }}>
+                      <CheckSummary row={res} source={res.evidence?.source} failed={hasFetchError(res.evidence?.raw_payload)} />
+                      <Pressable onPress={() => res.evidence?.source === 'aws_live'
+                        ? r.push(`/evidence/${res.evidence_id}`)
+                        : setSelectedEvidence(selectedEvidence?.id === res.id ? null : res)} style={{ minHeight: touchTarget.minSize, justifyContent: 'center' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.navy }}>
+                          {res.evidence?.source === 'aws_live' ? 'View AWS responses' : selectedEvidence?.id === res.id ? 'Hide raw evidence' : 'View raw evidence'}
+                        </Text>
+                      </Pressable>
+                      {selectedEvidence?.id === res.id && res.evidence ? (
+                        <View style={{ backgroundColor: colors.lightBlue2, borderRadius: 8, padding: 8, borderWidth: 1, borderColor: colors.border, gap: 4 }}>
+                          <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: colors.textMuted }} selectable>
+                            SHA-256: {res.evidence.sha256_hash ?? '—'}
+                          </Text>
+                          <Text style={{ fontFamily: fontFamilies.mono, fontSize: 12, color: colors.text }} selectable>
+                            {JSON.stringify(stripSensitiveFields(res.evidence.raw_payload ?? {}), null, 2)}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  ))}
+                </Card>
+              ) : null}
+
               {[
                 { name:'Jira', desc:'Sync remediation tasks with Jira issues' },
                 { name:'Slack', desc:'Alerts for approvals, deadlines and evidence' },
-                { name:'GitHub', desc:'Link policies and controls to repositories' },
                 { name:'ServiceNow', desc:'Import incidents and change records' },
               ].map(x => (
-                <Card key={x.name} style={{ flexDirection:'row', alignItems:'center', gap:10, opacity:0.7 }}>
-                  <Text style={{ fontSize:20 }}>🔌</Text>
+                <Card key={x.name} style={{ flexDirection:'row', alignItems:'center', gap:10, opacity:0.75 }}>
+                  <Plug size={20} strokeWidth={1.75} color={colors.navy} />
                   <View style={{ flex:1 }}>
                     <Text style={{ fontWeight:'700' }}>{x.name}</Text>
                     <Text style={{ fontSize:12, color: colors.textMuted }}>{x.desc}</Text>

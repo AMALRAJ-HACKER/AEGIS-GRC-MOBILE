@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "ignoreDeprecations": "6.0",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "outDir": ".cache/test-build",
+    "rootDir": ".",
+    "types": ["node"]
+  },
+  "include": [
+    "src/lib/checkEngine/**/*.ts",
+    "src/lib/aiAssistantAuth.ts",
+    "src/lib/mfaPolicy.ts",
+    "src/lib/evidencePack.ts",
+    "tests/checkEngine.test.ts"
+  ]
+}

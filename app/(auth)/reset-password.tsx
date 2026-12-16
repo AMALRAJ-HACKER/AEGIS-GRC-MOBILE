@@ -1,11 +1,12 @@
-import { Text, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { Text, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { Screen } from '@/components/ui/Screen';
+import { AuthBrandHeader } from '@/components/brand/AuthBrandHeader';
+import { useResponsive } from '@/lib/responsive';
 import { supabase } from '@/lib/supabase';
-import { colors, spacing } from '@/lib/design-tokens';
+import { colors, fontFamilies, spacing, touchTarget, typography } from '@/lib/design-tokens';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -14,6 +15,7 @@ export default function Reset(){
   const [error,setError]=useState<string|undefined>();
   const [loading,setLoading]=useState(false);
   const router = useRouter();
+  const { topInset, bottomInset, hPad } = useResponsive();
 
   const send = async()=>{
     if(!EMAIL_RE.test(email.trim())){ setError('Enter a valid email address'); return; }
@@ -27,12 +29,36 @@ export default function Reset(){
 
   return (
     <KeyboardAvoidingView style={{ flex:1, backgroundColor: colors.bg }} behavior={Platform.OS==='ios'?'padding':undefined}>
-      <Screen maxWidth={480} safeTop={0} style={{ justifyContent:'center', gap:16 }}>
-        <Text style={{ fontSize:24, fontWeight:'700', color: colors.navy }}>Reset password</Text>
-        <Input label="Work Email" value={email} onChangeText={setEmail} error={error} autoCapitalize="none" keyboardType="email-address" placeholder="you@company.com" />
-        <Button title="Send reset link" loading={loading} onPress={send} />
-        <Text onPress={()=> router.replace('/(auth)/login')} style={{ color: colors.navy, textAlign:'center' }}>Back to login</Text>
-      </Screen>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop: topInset + spacing.md,
+          paddingBottom: bottomInset + spacing.lg,
+          paddingHorizontal: hPad,
+        }}
+      >
+        <AuthBrandHeader />
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            gap: spacing.md,
+            width: '100%',
+            maxWidth: 440,
+            alignSelf: 'center',
+            paddingVertical: spacing.md,
+          }}
+        >
+          <Text style={{ ...typography.h2, color: colors.navy }}>Reset password</Text>
+          <Input label="Work Email" value={email} onChangeText={setEmail} error={error} autoCapitalize="none" keyboardType="email-address" placeholder="you@company.com" />
+          <Button title="Send reset link" loading={loading} onPress={send} />
+          <Pressable onPress={()=> router.replace('/(auth)/login')} style={{ minHeight: touchTarget.minSize, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 14, color: colors.navy, textAlign:'center' }}>Back to login</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }

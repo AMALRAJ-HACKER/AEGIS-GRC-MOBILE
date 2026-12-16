@@ -1,3 +1,4 @@
+import { AI_UNAVAILABLE, cleanTaskText, groupOverdue, requireAIAnswer } from '@/lib/taskMessages';
 import { fileToArrayBuffer } from '@/lib/fileBytes';
 import { supabase } from '@/lib/supabase';
 import { severityFromScore } from '@/lib/format';
@@ -14,7 +15,7 @@ export interface FrameworkStat {
 }
 
 export async function fetchFrameworkCatalog() {
-  const { data, error } = await supabase.from('frameworks').select('*, framework_controls(id)').order('category');
+  const { data, error } = await supabase.from('frameworks').select('*, framework_controls!inner(id)').order('category');
   if (error) throw error;
   return (data ?? []).map((f: any) => ({
     ...f,
@@ -145,7 +146,7 @@ export async function addFrameworkControls(
 export async function activateFramework(orgId: string, frameworkId: string) {
   const { data: controls, error } = await supabase.from('framework_controls').select('id').eq('framework_id', frameworkId);
   if (error) throw error;
-  if (!controls?.length) return 0;
+  if (!controls?.length) throw new Error('This framework has no controls to activate.');
   const rows = controls.map((c) => ({ organization_id: orgId, control_id: c.id, status: 'not_started' }));
   const { error: insErr } = await supabase
     .from('compliance_assessments')
@@ -355,10 +356,18 @@ export async function fetchTasks(orgId: string) {
     assessment:linked_control_id(id, framework_controls(id, framework_id, control_id, title))
   `).eq('organization_id', orgId).order('created_at', { ascending: false });
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map((task) => ({
+    ...task,
+    title: cleanTaskText(task.title) || 'Untitled task',
+    description: task.description ? cleanTaskText(task.description) : null,
+  }));
 }
 
 export async function createTask(orgId: string, userId: string, fields: any) {
+  if ([fields.title, fields.description].some((value) =>
+    typeof value === 'string' && cleanTaskText(value) !== value.trim()
+  )) throw new Error(AI_UNAVAILABLE);
+
   const linked_control_id =
     fields.linked_control_id && String(fields.linked_control_id).trim() !== ''
       ? fields.linked_control_id
@@ -431,13 +440,27 @@ export async function addComment(taskId: string, userId: string, comment: string
 // Evidence (PRD 2.6)
 // ============================================================
 
+const EVIDENCE_DETAILS = '*, uploader:profiles!evidence_owner_id_fkey(full_name), links:evidence_control_links(control_assessment_id), versions:evidence_versions(id, version, created_at)';
+
 export async function fetchEvidence(orgId: string) {
+  // Show a single index for each AWS scan. Fetch individual API bodies on demand.
   const { data, error } = await supabase.from('evidence')
-    .select('*, uploader:profiles!evidence_owner_id_fkey(full_name), links:evidence_control_links(control_assessment_id), versions:evidence_versions(id, version, created_at)')
+    .select(EVIDENCE_DETAILS)
     .eq('organization_id', orgId)
+    .or('source.neq.aws_live,raw_payload->responses.not.is.null')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data ?? [];
+}
+
+export async function fetchEvidenceItem(orgId: string, id: string) {
+  const { data, error } = await supabase.from('evidence')
+    .select(EVIDENCE_DETAILS)
+    .eq('organization_id', orgId)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
 }
 
 export async function fetchEvidenceLinks(evidenceId: string) {
@@ -680,7 +703,7 @@ export async function fetchNotifications(userId: string) {
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) throw error;
-  return data ?? [];
+  return groupOverdue(data ?? []);
 }
 
 export async function markAllRead(userId: string) {
@@ -691,10 +714,10 @@ export async function markAllRead(userId: string) {
   if (error) throw error;
 }
 
-export async function markRead(notificationId: string) {
+export async function markRead(notificationIds: string[]) {
   const { error } = await supabase.from('notifications')
     .update({ is_read: true })
-    .eq('id', notificationId);
+    .in('id', notificationIds);
   if (error) throw error;
 }
 
@@ -857,23 +880,14 @@ export async function setAssessmentOwner(assessmentId: string, ownerId: string |
 // AI Assistant (PRD 2.6) — via Edge Function, key never on client
 // ============================================================
 
-export async function askAI(
-  orgId: string,
-  query: string,
-  context?: string,
-): Promise<{ answer: string; sources: string[]; is_demo: boolean }> {
+export async function askAI(orgId: string, query: string, context?: string) {
   try {
     const { data, error } = await supabase.functions.invoke('ai-assistant', {
       body: { query, organization_id: orgId, context: context ?? 'general' },
     });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
-    return { answer: data.answer ?? 'No response.', sources: data.sources ?? [], is_demo: !!data.is_demo };
+    if (!error) return requireAIAnswer(data);
   } catch {
-    return {
-      answer: `[DEMO — AI service unavailable] "${query}". General guidance: prioritise controls with missing evidence, review open critical risks weekly, and keep CERT-In 6-hour reporting and 180-day log retention automated. This is not legal advice.`,
-      sources: ['DPDP Act 2023', 'CERT-In Directions', 'ISO 27001'],
-      is_demo: true,
-    };
+    // Never display provider errors or turn an offline response into a task.
   }
+  throw new Error(AI_UNAVAILABLE);
 }

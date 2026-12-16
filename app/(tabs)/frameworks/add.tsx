@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,6 +8,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { ListSkeleton } from '@/components/ui/Skeleton';
+import { fontFamilies, tabularNums } from '@/lib/design-tokens';
 import { useRouter, useNavigation } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/Card';
@@ -333,7 +334,7 @@ export default function AddFramework() {
           </Pressable>
 
           <View style={{ gap: 4 }}>
-            <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 1.2, color: accent }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 1.2, color: accent, fontFamily: fontFamilies.mono }}>
               FRAMEWORK LIBRARY
             </Text>
             <Text style={{ fontSize: 24, fontWeight: '800', color: colors.heading, lineHeight: 30 }}>
@@ -442,9 +443,11 @@ export default function AddFramework() {
                     >
                       <Text
                         style={{
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: '700',
                           color: isSelected ? 'white' : colors.textMuted,
+                          fontFamily: fontFamilies.mono,
+                          ...tabularNums,
                         }}
                       >
                         {t.badge}
@@ -480,18 +483,7 @@ export default function AddFramework() {
 
         {/* ---------- Catalogue Grid ---------- */}
         {catalog.isLoading ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              paddingVertical: 48,
-            }}
-          >
-            <ActivityIndicator color={accent} />
-            <Text style={{ color: colors.textMuted }}>Loading framework catalogue…</Text>
-          </View>
+          <ListSkeleton rows={4} />
         ) : catalog.isError ? (
           <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
             <AlertTriangleIcon color={colors.amber} size={28} />
@@ -550,10 +542,11 @@ export default function AddFramework() {
                         </Text>
                         <Text
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: '700',
                             color: accent,
                             letterSpacing: 0.2,
+                            fontFamily: fontFamilies.mono,
                           }}
                         >
                           {item.category ?? 'Framework'}
@@ -572,7 +565,7 @@ export default function AddFramework() {
                     </Text>
 
                     {/* Controls count */}
-                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.textMuted }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted, fontFamily: fontFamilies.mono, ...tabularNums }}>
                       {item.controlCount ?? 0} controls
                     </Text>
 
@@ -652,483 +645,350 @@ export default function AddFramework() {
       </View>
 
       {/* ---------- Confirm Activation Modal ---------- */}
-      {pending ? (
-        <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={closePending}>
-          <Pressable
-            onPress={closePending}
-            style={{
-              flex: 1,
-              backgroundColor: colors.overlay,
-              justifyContent: 'center',
-              padding: spacing.lg,
-            }}
-          >
-            <Pressable onPress={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, alignSelf: 'center' }}>
-              <FadeIn distance={12}>
-                <View
-                  style={{
-                    backgroundColor: colors.surface,
-                    borderRadius: radius.xl,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    padding: spacing.lg,
-                    gap: spacing.md,
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <View
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 14,
-                        backgroundColor: colors.tealLight,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <ShieldCheckIcon color={accent} size={24} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.heading }}>
-                        Confirm activation
-                      </Text>
-                      <Text style={{ fontSize: 12, color: colors.textMuted }}>
-                        This adds controls to your register.
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View
-                    style={{
-                      backgroundColor: colors.surfaceAlt,
-                      borderRadius: radius.md,
-                      padding: spacing.md,
-                      gap: 6,
-                    }}
-                  >
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.heading }}>
-                      {pending.name}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: colors.textMuted }}>
-                      {pending.category ?? 'Framework'}
-                      {cleanVersion(pending.version) ? ` · v${cleanVersion(pending.version)}` : ''}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: colors.textMuted }}>
-                      {pending.controlCount ?? 0} controls will be seeded with status “Not Started”.
-                    </Text>
-                  </View>
-
-                  {activationError ? (
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        gap: 8,
-                        alignItems: 'center',
-                        backgroundColor: colors.criticalBg,
-                        borderRadius: radius.md,
-                        padding: 10,
-                      }}
-                    >
-                      <AlertTriangleIcon color={colors.red} size={16} />
-                      <Text style={{ flex: 1, fontSize: 12, color: colors.text }}>
-                        {activationError}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
-                    <Button
-                      title="Cancel"
-                      variant="secondary"
-                      disabled={activating}
-                      onPress={closePending}
-                    />
-                    <Button
-                      title="Activate"
-                      loading={activating}
-                      onPress={() => void runActivate()}
-                    />
-                  </View>
-                </View>
-              </FadeIn>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      ) : null}
-
-      {/* ---------- Clone Framework Modal ---------- */}
-      {cloneTarget ? (
-        <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setCloneTarget(null)}>
-          <Pressable
-            onPress={() => (cloning ? null : setCloneTarget(null))}
-            style={{
-              flex: 1,
-              backgroundColor: colors.overlay,
-              justifyContent: 'center',
-              padding: spacing.lg,
-            }}
-          >
-            <Pressable onPress={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440, alignSelf: 'center' }}>
+      {/* ---------- Confirm Activation Sheet ---------- */}
+      <BottomSheet visible={!!pending} onClose={closePending} title="Confirm activation">
+        {pending ? (
+          <View style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View
                 style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: radius.xl,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  padding: spacing.lg,
-                  gap: spacing.md,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  backgroundColor: colors.tealLight,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.heading }}>
-                  Clone {cloneTarget.name}
+                <ShieldCheckIcon color={accent} size={24} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.heading }}>
+                  Add controls to your register
                 </Text>
-                <Text style={{ fontSize: 12, color: colors.textMuted, lineHeight: 17 }}>
-                  Creates an independent copy along with all controls — the original framework remains unchanged.
+                <Text style={{ fontSize: 12, color: colors.textMuted }}>
+                  All imported controls start as “Not Started”.
                 </Text>
+              </View>
+            </View>
 
-                <Input
-                  label="New Framework Name"
-                  value={cloneName}
-                  onChangeText={setCloneName}
-                  placeholder="e.g. ISO 27001 (Custom Copy)"
+            <View
+              style={{
+                backgroundColor: colors.surfaceAlt,
+                borderRadius: radius.md,
+                padding: spacing.md,
+                gap: 6,
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '800', color: colors.heading }}>
+                {pending.name}
+              </Text>
+              <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: fontFamilies.mono }}>
+                {pending.category ?? 'Framework'}
+                {cleanVersion(pending.version) ? ` · v${cleanVersion(pending.version)}` : ''}
+              </Text>
+              <Text style={{ fontSize: 12, color: colors.textMuted }}>
+                {pending.controlCount ?? 0} controls will be seeded with status “Not Started”.
+              </Text>
+            </View>
+
+            {activationError ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 8,
+                  alignItems: 'center',
+                  backgroundColor: colors.criticalBg,
+                  borderRadius: radius.md,
+                  padding: 10,
+                }}
+              >
+                <AlertTriangleIcon color={colors.red} size={16} />
+                <Text style={{ flex: 1, fontSize: 12, color: colors.text }}>
+                  {activationError}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <Button
+                title="Cancel"
+                variant="secondary"
+                disabled={activating}
+                onPress={closePending}
+              />
+              <Button
+                title="Activate"
+                loading={activating}
+                onPress={() => void runActivate()}
+              />
+            </View>
+          </View>
+        ) : null}
+      </BottomSheet>
+
+      {/* ---------- Clone Framework Sheet ---------- */}
+      <BottomSheet
+        visible={!!cloneTarget}
+        onClose={() => (cloning ? null : setCloneTarget(null))}
+        title={cloneTarget ? `Clone ${cloneTarget.name}` : 'Clone Framework'}
+      >
+        {cloneTarget ? (
+          <View style={{ gap: spacing.md }}>
+            <Text style={{ fontSize: 12, color: colors.textMuted, lineHeight: 17 }}>
+              Creates an independent copy along with all controls — the original framework remains unchanged.
+            </Text>
+
+            <Input
+              label="New Framework Name"
+              value={cloneName}
+              onChangeText={setCloneName}
+              placeholder="e.g. ISO 27001 (Custom Copy)"
+            />
+
+            {cloneError ? (
+              <Text style={{ color: colors.red, fontSize: 12 }}>{cloneError}</Text>
+            ) : null}
+
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+              <Button
+                title="Cancel"
+                variant="secondary"
+                disabled={cloning}
+                onPress={() => setCloneTarget(null)}
+              />
+              <Button
+                title="Clone Framework"
+                loading={cloning}
+                disabled={!cloneName.trim()}
+                onPress={runClone}
+              />
+            </View>
+          </View>
+        ) : null}
+      </BottomSheet>
+
+      {/* ---------- View Details Sheet ---------- */}
+      <BottomSheet
+        visible={!!viewDetail}
+        onClose={() => setViewDetail(null)}
+        title={viewDetail?.name ?? 'Framework Details'}
+      >
+        {viewDetail ? (
+          <View style={{ gap: 12 }}>
+            <Text style={{ fontSize: 12, color: accent, fontWeight: '700', fontFamily: fontFamilies.mono }}>
+              {viewDetail.category ?? 'Framework'} · v{cleanVersion(viewDetail.version) || '1.0'}
+            </Text>
+
+            <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+              <View style={{ gap: 12 }}>
+                <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMuted, fontFamily: fontFamilies.mono }}>DESCRIPTION</Text>
+                  <Text style={{ fontSize: 13, lineHeight: 18, color: colors.text }}>
+                    {viewDetail.description || 'No description provided.'}
+                  </Text>
+                </View>
+
+                <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMuted, fontFamily: fontFamilies.mono }}>CONTROLS</Text>
+                  <Text style={{ fontSize: 13, color: colors.text }}>
+                    {viewDetail.controlCount ?? 0} controls ready for compliance tracking.
+                  </Text>
+                </View>
+
+                <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMuted, fontFamily: fontFamilies.mono }}>TYPE</Text>
+                  <Text style={{ fontSize: 13, color: colors.text }}>
+                    {isStandardFramework(viewDetail.name) ? 'Industry Standard Framework' : 'Custom Organization Framework'}
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+              <Button
+                title="Close"
+                variant="secondary"
+                onPress={() => setViewDetail(null)}
+              />
+              {!activeIds.has(viewDetail.id) && canActivate ? (
+                <Button
+                  title="Activate"
+                  onPress={() => {
+                    const target = viewDetail;
+                    setViewDetail(null);
+                    openConfirm(target);
+                  }}
                 />
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+      </BottomSheet>
 
-                {cloneError ? (
-                  <Text style={{ color: colors.red, fontSize: 12 }}>{cloneError}</Text>
-                ) : null}
+      {/* ---------- Create Custom Framework Sheet ---------- */}
+      <BottomSheet
+        visible={showCreateModal}
+        onClose={() => (creating ? null : setShowCreateModal(false))}
+        title="Create Custom Framework"
+      >
+        <View style={{ gap: 12 }}>
+          <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+            <View style={{ gap: 12 }}>
+              <Input
+                label="Framework Name *"
+                value={customForm.name}
+                onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, name: v }))}
+                placeholder="e.g. Internal Security Policy"
+              />
 
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-                  <Button
-                    title="Cancel"
-                    variant="secondary"
-                    disabled={cloning}
-                    onPress={() => setCloneTarget(null)}
-                  />
-                  <Button
-                    title="Clone Framework"
-                    loading={cloning}
-                    disabled={!cloneName.trim()}
-                    onPress={runClone}
-                  />
+              <Input
+                label="Framework Code / Slug"
+                value={customForm.code}
+                onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, code: v }))}
+                placeholder="e.g. internal-sec-2026"
+                autoCapitalize="none"
+              />
+
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Category</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {CATEGORIES.map((c) => {
+                    const active = customForm.category === c;
+                    return (
+                      <Pressable
+                        key={c}
+                        onPress={() => setCustomForm((prev) => ({ ...prev, category: c }))}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 10,
+                          minHeight: 44,
+                          justifyContent: 'center',
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          borderColor: active ? colors.navy : colors.border,
+                          backgroundColor: active ? colors.navy : colors.surface,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: active ? 'white' : colors.textMuted }}>
+                          {c}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      ) : null}
 
-      {/* ---------- View Details Modal ---------- */}
-      {viewDetail ? (
-        <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setViewDetail(null)}>
-          <Pressable
-            onPress={() => setViewDetail(null)}
-            style={{
-              flex: 1,
-              backgroundColor: colors.overlay,
-              justifyContent: 'center',
-              padding: spacing.lg,
-            }}
-          >
-            <Pressable onPress={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: radius.xl,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  padding: spacing.lg,
-                  gap: 12,
-                  maxHeight: '85%',
-                }}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 18, fontWeight: '800', color: colors.heading }}>
-                      {viewDetail.name}
-                    </Text>
-                    <Text style={{ fontSize: 12, color: accent, fontWeight: '700' }}>
-                      {viewDetail.category ?? 'Framework'} · v{cleanVersion(viewDetail.version) || '1.0'}
-                    </Text>
-                  </View>
-                  <Pressable onPress={() => setViewDetail(null)} hitSlop={10}>
-                    <XIcon color={colors.textMuted} size={20} />
-                  </Pressable>
-                </View>
+              <Input
+                label="Version"
+                value={customForm.version}
+                onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, version: v }))}
+                placeholder="1.0"
+              />
 
-                <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
-                  <View style={{ gap: 12 }}>
-                    <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }}>DESCRIPTION</Text>
-                      <Text style={{ fontSize: 13, lineHeight: 18, color: colors.text }}>
-                        {viewDetail.description || 'No description provided.'}
-                      </Text>
-                    </View>
+              <Input
+                label="Description"
+                value={customForm.description}
+                onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, description: v }))}
+                placeholder="Purpose, scope and key objectives…"
+                multiline
+                numberOfLines={3}
+              />
 
-                    <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }}>CONTROLS</Text>
-                      <Text style={{ fontSize: 13, color: colors.text }}>
-                        {viewDetail.controlCount ?? 0} controls ready for compliance tracking.
-                      </Text>
-                    </View>
+              <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
+              <Text style={{ fontSize: 13, fontWeight: '800', color: colors.heading }}>
+                Initial Control (Optional)
+              </Text>
 
-                    <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }}>TYPE</Text>
-                      <Text style={{ fontSize: 13, color: colors.text }}>
-                        {isStandardFramework(viewDetail.name) ? 'Industry Standard Framework' : 'Custom Organization Framework'}
-                      </Text>
-                    </View>
-                  </View>
-                </ScrollView>
+              <Input
+                label="Control ID"
+                value={customForm.initialControlId}
+                onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, initialControlId: v }))}
+                placeholder="CTRL-01"
+              />
 
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-                  <Button
-                    title="Close"
-                    variant="secondary"
-                    onPress={() => setViewDetail(null)}
-                  />
-                  {!activeIds.has(viewDetail.id) && canActivate ? (
-                    <Button
-                      title="Activate"
-                      onPress={() => {
-                        const target = viewDetail;
-                        setViewDetail(null);
-                        openConfirm(target);
-                      }}
-                    />
-                  ) : null}
-                </View>
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      ) : null}
+              <Input
+                label="Control Title"
+                value={customForm.initialControlTitle}
+                onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, initialControlTitle: v }))}
+                placeholder="Access Control Policy"
+              />
 
-      {/* ---------- Create Custom Framework Modal ---------- */}
-      {showCreateModal ? (
-        <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setShowCreateModal(false)}>
-          <Pressable
-            onPress={() => (creating ? null : setShowCreateModal(false))}
-            style={{
-              flex: 1,
-              backgroundColor: colors.overlay,
-              justifyContent: 'center',
-              padding: spacing.md,
-            }}
-          >
-            <Pressable onPress={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: radius.xl,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  padding: spacing.lg,
-                  gap: 12,
-                  maxHeight: '90%',
-                }}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 18, fontWeight: '800', color: colors.heading }}>
-                    Create Custom Framework
-                  </Text>
-                  <Pressable onPress={() => setShowCreateModal(false)} hitSlop={10}>
-                    <XIcon color={colors.textMuted} size={20} />
-                  </Pressable>
-                </View>
+              <Input
+                label="Implementation Guidance"
+                value={customForm.initialControlGuidance}
+                onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, initialControlGuidance: v }))}
+                placeholder="Guidance details…"
+                multiline
+                numberOfLines={2}
+              />
+            </View>
+          </ScrollView>
 
-                <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
-                  <View style={{ gap: 12 }}>
-                    <Input
-                      label="Framework Name *"
-                      value={customForm.name}
-                      onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, name: v }))}
-                      placeholder="e.g. Internal Security Policy"
-                    />
+          {createError ? (
+            <Text style={{ color: colors.red, fontSize: 12 }}>{createError}</Text>
+          ) : null}
 
-                    <Input
-                      label="Framework Code / Slug"
-                      value={customForm.code}
-                      onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, code: v }))}
-                      placeholder="e.g. internal-sec-2026"
-                      autoCapitalize="none"
-                    />
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+            <Button
+              title="Cancel"
+              variant="secondary"
+              disabled={creating}
+              onPress={() => setShowCreateModal(false)}
+            />
+            <Button
+              title="Create Framework"
+              loading={creating}
+              disabled={!customForm.name.trim()}
+              onPress={runCreateCustom}
+            />
+          </View>
+        </View>
+      </BottomSheet>
 
-                    <View style={{ gap: 6 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Category</Text>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                        {CATEGORIES.map((c) => {
-                          const active = customForm.category === c;
-                          return (
-                            <Pressable
-                              key={c}
-                              onPress={() => setCustomForm((prev) => ({ ...prev, category: c }))}
-                              style={{
-                                paddingHorizontal: 10,
-                                paddingVertical: 5,
-                                borderRadius: 999,
-                                borderWidth: 1,
-                                borderColor: active ? colors.navy : colors.border,
-                                backgroundColor: active ? colors.navy : colors.surface,
-                              }}
-                            >
-                              <Text style={{ fontSize: 11, fontWeight: '600', color: active ? 'white' : colors.textMuted }}>
-                                {c}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    </View>
-
-                    <Input
-                      label="Version"
-                      value={customForm.version}
-                      onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, version: v }))}
-                      placeholder="1.0"
-                    />
-
-                    <Input
-                      label="Description"
-                      value={customForm.description}
-                      onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, description: v }))}
-                      placeholder="Purpose, scope and key objectives…"
-                      multiline
-                      numberOfLines={3}
-                    />
-
-                    <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: colors.heading }}>
-                      Initial Control (Optional)
-                    </Text>
-
-                    <Input
-                      label="Control ID"
-                      value={customForm.initialControlId}
-                      onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, initialControlId: v }))}
-                      placeholder="CTRL-01"
-                    />
-
-                    <Input
-                      label="Control Title"
-                      value={customForm.initialControlTitle}
-                      onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, initialControlTitle: v }))}
-                      placeholder="Access Control Policy"
-                    />
-
-                    <Input
-                      label="Implementation Guidance"
-                      value={customForm.initialControlGuidance}
-                      onChangeText={(v: string) => setCustomForm((prev) => ({ ...prev, initialControlGuidance: v }))}
-                      placeholder="Guidance details…"
-                      multiline
-                      numberOfLines={2}
-                    />
-                  </View>
-                </ScrollView>
-
-                {createError ? (
-                  <Text style={{ color: colors.red, fontSize: 12 }}>{createError}</Text>
-                ) : null}
-
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-                  <Button
-                    title="Cancel"
-                    variant="secondary"
-                    disabled={creating}
-                    onPress={() => setShowCreateModal(false)}
-                  />
-                  <Button
-                    title="Create Framework"
-                    loading={creating}
-                    disabled={!customForm.name.trim()}
-                    onPress={runCreateCustom}
-                  />
-                </View>
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      ) : null}
-
-      {/* ---------- Activation Success Modal ---------- */}
-      {result ? (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          statusBarTranslucent
-          onRequestClose={goBackToFrameworks}
-        >
-          <Pressable
-            onPress={goBackToFrameworks}
-            style={{
-              flex: 1,
-              backgroundColor: colors.overlay,
-              justifyContent: 'center',
-              padding: spacing.lg,
-            }}
-          >
-            <Pressable onPress={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 440, alignSelf: 'center' }}>
-              <FadeIn distance={12}>
-                <View
-                  style={{
-                    backgroundColor: colors.surface,
-                    borderRadius: radius.xl,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    padding: spacing.lg,
-                    gap: spacing.md,
-                    alignItems: 'center',
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 56,
-                      height: 56,
-                      borderRadius: 28,
-                      backgroundColor: colors.successBg,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <CheckIcon color={accent} size={28} />
-                  </View>
-                  <Text
-                    style={{
-                      fontSize: 19,
-                      fontWeight: '800',
-                      color: colors.heading,
-                      textAlign: 'center',
-                    }}
-                  >
-                    Framework activated
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      color: colors.textMuted,
-                      textAlign: 'center',
-                      lineHeight: 19,
-                    }}
-                  >
-                    {result.item.name} added {result.count} controls to your compliance register, all
-                    set to “Not Started”.
-                  </Text>
-                  <View style={{ width: '100%', gap: 10, marginTop: 4 }}>
-                    <Button title="View controls" onPress={goToControls} style={{ width: '100%' }} />
-                    <Button
-                      title="Back to frameworks"
-                      variant="secondary"
-                      onPress={goBackToFrameworks}
-                      style={{ width: '100%' }}
-                    />
-                  </View>
-                </View>
-              </FadeIn>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      ) : null}
+      {/* ---------- Activation Success Sheet ---------- */}
+      <BottomSheet
+        visible={!!result}
+        onClose={goBackToFrameworks}
+        title="Framework activated"
+      >
+        {result ? (
+          <View style={{ gap: spacing.md, alignItems: 'center' }}>
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 12,
+                backgroundColor: colors.successBg,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <CheckIcon color={accent} size={24} />
+            </View>
+            <Text
+              style={{
+                fontSize: 14,
+                color: colors.textMuted,
+                textAlign: 'center',
+                lineHeight: 20,
+              }}
+            >
+              {result.item.name} added {result.count} controls to your compliance register, all
+              set to “Not Started”.
+            </Text>
+            <View style={{ width: '100%', gap: 10, marginTop: 4 }}>
+              <Button title="View controls" onPress={goToControls} style={{ width: '100%' }} />
+              <Button
+                title="Back to frameworks"
+                variant="secondary"
+                onPress={goBackToFrameworks}
+                style={{ width: '100%' }}
+              />
+            </View>
+          </View>
+        ) : null}
+      </BottomSheet>
       </SwipeBackContainer>
     </Screen>
   );

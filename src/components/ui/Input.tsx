@@ -1,29 +1,59 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
-import { radius } from '@/lib/design-tokens';
-import { useTheme } from '@/theme/ThemeProvider';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
+import {
+  colors as tokens,
+  fontFamilies,
+  radius,
+  spacing,
+  touchTarget,
+} from '@/lib/design-tokens';
+import { MorphIcon } from '@/components/motion/MorphIcon';
 
 export function Input({ label, error, secureTextEntry, style, ...props }: any) {
-  const { colors } = useTheme();
   const [hidden, setHidden] = useState(!!secureTextEntry);
+  const [focused, setFocused] = useState(false);
+
   return (
-    <View style={{ gap: 6 }}>
-      {label ? <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>{label}</Text> : null}
-      <View style={{ position: 'relative' }}>
+    <View style={{ gap: spacing.xs }}>
+      {label ? (
+        <Text
+          style={{
+            fontFamily: fontFamilies.sansSemiBold,
+            fontSize: 13,
+            lineHeight: 18,
+            color: tokens.navy,
+          }}
+        >
+          {label}
+        </Text>
+      ) : null}
+      <View style={{ position: 'relative', justifyContent: 'center' }}>
         <TextInput
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={tokens.inkMuted}
           secureTextEntry={secureTextEntry ? hidden : false}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            props.onBlur?.(e);
+          }}
           style={[
             {
+              minHeight: touchTarget.minSize,
               borderWidth: 1,
-              borderColor: error ? colors.red : colors.border,
-              borderRadius: radius.md,
-              paddingHorizontal: 14,
-              paddingVertical: 12,
+              borderColor: error ? tokens.crimson : focused ? tokens.accent : tokens.line,
+              borderRadius: radius.control,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              fontFamily: fontFamilies.sans,
               fontSize: 15,
-              color: colors.text,
-              backgroundColor: colors.inputBg,
-              paddingRight: secureTextEntry ? 64 : 14,
+              lineHeight: 20,
+              color: tokens.ink,
+              backgroundColor: tokens.surface,
+              paddingRight: secureTextEntry ? 52 : spacing.md,
             },
             style,
           ]}
@@ -32,16 +62,40 @@ export function Input({ label, error, secureTextEntry, style, ...props }: any) {
         {secureTextEntry ? (
           <Pressable
             onPress={() => setHidden((h) => !h)}
-            hitSlop={8}
-            style={{ position: 'absolute', right: 12, top: 11 }}
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Show password' : 'Hide password'}
+            style={{
+              position: 'absolute',
+              right: 2,
+              width: touchTarget.minSize,
+              height: touchTarget.minSize,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
-            <Text style={{ fontSize: 12, fontWeight: '800', color: colors.heading, letterSpacing: 0.5 }}>
-              {hidden ? 'SHOW' : 'HIDE'}
-            </Text>
+            <MorphIcon
+              active={!hidden}
+              icon={Eye}
+              activeIcon={EyeOff}
+              size={18}
+              color={tokens.inkSecondary}
+              activeColor={tokens.accent}
+            />
           </Pressable>
         ) : null}
       </View>
-      {error ? <Text style={{ color: colors.red, fontSize: 12 }}>{error}</Text> : null}
+      {error ? (
+        <Text
+          style={{
+            color: tokens.crimson,
+            fontFamily: fontFamilies.sansMedium,
+            fontSize: 12,
+            lineHeight: 16,
+          }}
+        >
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

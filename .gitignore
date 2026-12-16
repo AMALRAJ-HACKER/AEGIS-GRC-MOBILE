@@ -62,3 +62,6 @@ Thumbs.db
 # ------------------------------------------------------------------
 .cache/
 coverage/
+
+# Supabase CLI local state
+supabase/.temp/
