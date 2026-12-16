@@ -8,6 +8,9 @@
 -- trg_notify_check_regression trigger on check_results (0015).
 -- Safe to re-run.
 
+-- Resolve unqualified table names in public, whatever the SQL Editor's search_path is.
+set search_path = public, extensions;
+
 -- ---------------------------------------------------------------------------
 -- 1) Server-only writes for easy-setup checks
 -- ---------------------------------------------------------------------------
