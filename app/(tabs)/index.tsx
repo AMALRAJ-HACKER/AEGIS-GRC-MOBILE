@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpRight,
+  Radar,
   BarChart3,
   Bell,
   Bot,
@@ -856,6 +857,7 @@ export default function HomeDashboard() {
           {(
             [
               { label: 'Agents', Icon: Bot, path: '/agents', desc: 'Evidence & risk approvals' },
+              { label: 'Automated checks', Icon: Radar, path: '/checks', desc: 'Domain & GitHub scans' },
               { label: 'Pentest', Icon: Shield, path: '/pentest', desc: 'Findings & retesting' },
               { label: 'What-If simulator', Icon: SlidersHorizontal, path: '/simulator', desc: 'Posture modelling' },
               { label: 'Evidence vault', Icon: FolderCheck, path: '/evidence', desc: 'Documents & proofs' },
