@@ -12,7 +12,8 @@ export type DomainCheckId =
   | 'dom-dmarc'
   | 'dom-dnssec'
   | 'dom-security-txt'
-  | 'dom-no-exposed-files';
+  | 'dom-no-exposed-files'
+  | 'dom-clock-sync';
 
 export interface DomainDecision {
   result: 'pass' | 'fail' | 'unknown';
@@ -34,6 +35,9 @@ export interface HttpsSection {
   statusCode?: number;
   finalUrl?: string;
   headers?: Record<string, string>;
+  /** HTTP Date header of the response and the scanner's clock when it arrived (clock-sync check). */
+  serverDate?: string | null;
+  observedAt?: string;
   error?: string;
 }
 
@@ -298,8 +302,10 @@ export async function collectDomainServer(input: string, fetchFn: FetchFn = fetc
           const v = res.headers.get(name);
           if (v != null) headers[name] = v.slice(0, 1000);
         }
+        const observedAt = new Date().toISOString();
+        const serverDate = res.headers.get('date');
         await res.body?.cancel();
-        return { status: 'ok', reachable: true, statusCode: res.status, finalUrl: url, headers };
+        return { status: 'ok', reachable: true, statusCode: res.status, finalUrl: url, headers, serverDate, observedAt };
       } catch (e: any) {
         return { status: 'ok', reachable: false, error: String(e?.message ?? 'HTTPS request failed') };
       }
@@ -370,6 +376,8 @@ function sectionGate(section: unknown, label: string): DomainDecision | null {
 }
 
 const HSTS_MIN_SECONDS = 15552000; // 180 days
+/** Allowed web-server clock skew. NTP-synced hosts sit well under a second; the HTTP Date header has 1 s resolution. */
+export const CLOCK_SKEW_MAX_SECONDS = 30;
 
 export function evaluateDomain(id: DomainCheckId, input: unknown): DomainDecision {
   if (!isObj(input) || input.provider !== 'domain') return unknown('Domain payload is missing or invalid.');
@@ -468,6 +476,20 @@ export function evaluateDomain(id: DomainCheckId, input: unknown): DomainDecisio
       return exposed.length
         ? fail(`Publicly exposed: ${exposed.join(', ')}. Source code or secrets may be downloadable.`)
         : pass('No exposed .git or .env files found.');
+    }
+    case 'dom-clock-sync': {
+      const gate = sectionGate(input.https, 'HTTPS probe');
+      if (gate) return gate;
+      if (input.https.reachable !== true) return unknown('The site could not be reached over HTTPS, so its clock was not read.');
+      const server = Date.parse(String(input.https.serverDate ?? ''));
+      const observed = Date.parse(String(input.https.observedAt ?? ''));
+      if (!Number.isFinite(server) || !Number.isFinite(observed)) return unknown('The site did not send a readable Date header.');
+      const skew = Math.round((server - observed) / 1000);
+      const abs = Math.abs(skew);
+      const dir = skew > 0 ? 'ahead of' : 'behind';
+      return abs <= CLOCK_SKEW_MAX_SECONDS
+        ? pass(`Web server clock is within ${abs} s of true time.`)
+        : fail(`Web server clock is ${abs} s ${dir} true time. Sync it to NIC/NPL NTP servers (CERT-In Direction i).`);
     }
     default:
       return unknown(`Unknown domain check "${id}".`);
