@@ -39,12 +39,22 @@ end $$;
 
 -- Move upload fingerprints written to sha256_hash (manual rows only: no raw
 -- payload, no account). The append-only guard is paused for this one update.
-alter table public.evidence disable trigger trg_evidence_append_only;
-update public.evidence
-   set file_sha256 = coalesce(file_sha256, sha256_hash), sha256_hash = null
- where source = 'manual' and raw_payload is null and account_repo_id is null
-   and sha256_hash ~ '^[0-9a-f]{64}$';
-alter table public.evidence enable trigger trg_evidence_append_only;
+-- Only touches the trigger when such rows exist, and never fails the migration.
+do $$
+begin
+  if exists (select 1 from public.evidence
+              where source = 'manual' and raw_payload is null and account_repo_id is null
+                and sha256_hash ~ '^[0-9a-f]{64}$') then
+    alter table public.evidence disable trigger trg_evidence_append_only;
+    update public.evidence
+       set file_sha256 = coalesce(file_sha256, sha256_hash), sha256_hash = null
+     where source = 'manual' and raw_payload is null and account_repo_id is null
+       and sha256_hash ~ '^[0-9a-f]{64}$';
+    alter table public.evidence enable trigger trg_evidence_append_only;
+  end if;
+exception when others then
+  raise notice 'Could not move upload fingerprints (%). Those uploads stay read-only; everything else is applied.', sqlerrm;
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- 2) Guard: approvals only through review_evidence()
