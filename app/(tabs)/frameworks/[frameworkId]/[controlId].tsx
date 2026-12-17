@@ -12,6 +12,7 @@ import { Screen } from '@/components/ui/Screen';
 import { useCurrentOrg } from '@/hooks/useOrg';
 import { useResponsive } from '@/lib/responsive';
 import { fetchControls, setAssessmentStatus, setAssessmentOwner, fetchMembers, fetchControlActivity } from '@/services/api';
+import { ControlReviewPanel, NaReasonSheet, ReadinessPanel } from '@/components/compliance/controlPanels';
 import { fetchCheckResultsForOrg, type StoredCheckResult } from '@/services/checkEngine';
 import { cleanTaskText } from '@/lib/taskMessages';
 import { checkMetadata, describeCheck, hasFetchError, isAutomatedEvidence } from '@/lib/checkEngine/presentation';
@@ -61,7 +62,7 @@ export default function ControlDetail() {
       const [{ data: links }, { data: tasks }] = await Promise.all([
         supabase
           .from('evidence_control_links')
-          .select('evidence_id, evidence:evidence(id, title, expiry_date, type, source, raw_payload)')
+          .select('evidence_id, evidence:evidence(id, title, expiry_date, type, source, raw_payload, status)')
           .eq('control_assessment_id', control!.assessmentId),
         supabase
           .from('tasks')
@@ -120,14 +121,17 @@ export default function ControlDetail() {
     if (alerts.length > 0) regressedRowIds.add(cur.id);
   }
 
-  const changeStatus = async (status: string) => {
+  const [naOpen, setNaOpen] = useState(false);
+  const changeStatus = async (status: string, naReason?: string) => {
     if (!control?.assessmentId || !org?.orgId) {
       Alert.alert('Framework not activated', 'Activate this framework first to track control status.');
       return;
     }
+    if (status === 'not_applicable' && !naReason) { setNaOpen(true); return; }
     setSaving(true);
     try {
-      await setAssessmentStatus(control.assessmentId, status);
+      await setAssessmentStatus(control.assessmentId, status, undefined, naReason ?? null);
+      setNaOpen(false);
       await logActivity(org.orgId, 'status_changed', 'control', control.assessmentId, {
         from: control.status,
         to: status,
@@ -292,6 +296,10 @@ export default function ControlDetail() {
             </View>
           </Card>
 
+          {control.assessmentId ? <ReadinessPanel control={control} /> : null}
+          {control.assessmentId && control.readiness !== 'not_applicable' ? <ControlReviewPanel control={control} /> : null}
+          <NaReasonSheet visible={naOpen} onClose={() => setNaOpen(false)} saving={saving} onConfirm={(reason) => void changeStatus('not_applicable', reason)} />
+
           <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
               <User size={18} strokeWidth={1.75} color={colors.navy} />
@@ -451,11 +459,14 @@ export default function ControlDetail() {
                     <Text style={{ flex: 1, fontSize: 13, color: colors.text }}>{e.title}</Text>
                     {isAutomatedEvidence(e) ? (
                       hasFetchError(e.raw_payload) ? <Badge label="FETCH FAILED" tone="critical" /> : <Badge label="Automated" tone="info" />
+                    ) : e.source === 'policy' ? (
+                      <Badge label="Approved policy" tone="success" />
                     ) : (
-                      <Badge
-                        label={h === 'none' ? 'No expiry' : h === 'valid' ? 'Valid' : h === 'expiring' ? 'Expiring' : 'Expired'}
-                        tone={healthTone(h)}
-                      />
+                      <>
+                        <Badge label={e.status === 'approved' ? 'Approved' : e.status === 'rejected' ? 'Rejected' : 'Awaiting review'}
+                          tone={e.status === 'approved' ? 'success' : e.status === 'rejected' ? 'critical' : 'warning'} />
+                        {h === 'expired' || h === 'expiring' ? <Badge label={h === 'expired' ? 'Expired' : 'Expiring'} tone={healthTone(h)} /> : null}
+                      </>
                     )}
                   </Pressable>
                 );

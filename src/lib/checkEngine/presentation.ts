@@ -13,6 +13,9 @@ export function checkSource(source?: string | null): string {
   if (source === 'github') return 'Live GitHub API';
   if (source === 'aws_live') return 'Live AWS API';
   if (source === 'aws_snapshot') return 'Pasted snapshot';
+  if (source === 'github_security') return 'Live GitHub API';
+  if (source === 'domain') return 'Live DNS & HTTPS scan';
+  if (source === 'policy') return 'AEGIS policy library';
   return 'Source unavailable';
 }
 

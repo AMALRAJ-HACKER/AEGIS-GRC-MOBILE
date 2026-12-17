@@ -25,6 +25,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SwipeBackContainer } from '@/components/navigation/SwipeBackContainer';
 import { useCurrentOrg } from '@/hooks/useOrg';
+import { EvidenceReviewPanel } from '@/components/compliance/controlPanels';
 import { useResponsive } from '@/lib/responsive';
 import { fetchEvidenceItem, signedEvidenceUrl, deleteEvidence } from '@/services/api';
 import { fetchEvidenceExtract, matchEvidence, saveEvidenceExtract } from '@/services/agents';
@@ -244,7 +245,7 @@ export default function EvidenceDetail() {
                   <>
                     <Badge label={fileExt} tone="info" />
                     <Badge
-                      label={item.status === 'approved' ? 'Approved' : item.status === 'rejected' ? 'Rejected' : 'Pending Review'}
+                      label={item.status === 'approved' ? 'Approved' : item.status === 'rejected' ? 'Rejected' : 'Awaiting review'}
                       tone={item.status === 'approved' ? 'success' : item.status === 'rejected' ? 'critical' : 'warning'}
                     />
                     <Badge
@@ -258,6 +259,7 @@ export default function EvidenceDetail() {
               <Text style={{ fontSize: 22, fontWeight: '800', color: colors.heading, marginTop: 2 }}>
                 {item.title}
               </Text>
+              {!isAutomated ? <View style={{ marginTop: 8 }}><EvidenceReviewPanel item={item} /></View> : null}
 
               <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>
                 {isAutomated

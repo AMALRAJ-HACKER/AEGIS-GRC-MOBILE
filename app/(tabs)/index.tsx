@@ -2,24 +2,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowUpRight,
-  Radar,
-  BarChart3,
-  Bell,
-  Bot,
-  CalendarCheck,
-  ChevronRight,
-  CircleAlert,
-  Clock,
-  FolderCheck,
-  Plus,
-  Settings,
-  Shield,
-  SlidersHorizontal,
-  Upload,
-  User,
-} from 'lucide-react-native';
+import { ArrowUpRight, Radar, BarChart3, Bell, Bot, CalendarCheck, ChevronRight, CircleAlert, Clock, FolderCheck, Plus, Settings, Shield, SlidersHorizontal, Upload, User, ClipboardList, BookOpenCheck, Siren, UserCheck } from 'lucide-react-native';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { DashboardSkeleton } from '@/components/ui/Skeleton';
@@ -856,6 +839,10 @@ export default function HomeDashboard() {
           </View>
           {(
             [
+              { label: 'My Work', Icon: ClipboardList, path: '/my-work', desc: 'Your controls, reviews and approvals' },
+              { label: 'Policies', Icon: BookOpenCheck, path: '/policies', desc: 'SOC 2, DPDP and CERT-In policy library' },
+              { label: 'Incident register', Icon: Siren, path: '/incidents', desc: 'CERT-In 6h and DPDP 72h clocks' },
+              { label: 'Privacy requests', Icon: UserCheck, path: '/privacy', desc: 'DPDP rights and grievances' },
               { label: 'Agents', Icon: Bot, path: '/agents', desc: 'Evidence & risk approvals' },
               { label: 'Automated checks', Icon: Radar, path: '/checks', desc: 'Domain & GitHub scans' },
               { label: 'Pentest', Icon: Shield, path: '/pentest', desc: 'Findings & retesting' },
