@@ -12,18 +12,22 @@ import { useResponsive } from '@/lib/responsive';
 import { useCurrentOrg } from '@/hooks/useOrg';
 import { fetchControls, type ControlRow } from '@/services/api';
 import { shareFrameworkEvidencePack } from '@/services/evidencePackExport';
-import { controlLabel, controlTone } from '@/lib/format';
+import { READINESS_LABEL, READINESS_TONE, type Readiness } from '@/lib/readiness';
+import { toTone } from '@/components/compliance/kit';
+import { ScopeSheet } from '@/components/compliance/ScopeSheet';
+import { shareAuditReport } from '@/services/auditReport';
 import { colors, fontFamilies, radius, spacing, tabularNums, touchTarget } from '@/lib/design-tokens';
 
-const STATUSES = ['all', 'not_started', 'in_progress', 'implemented', 'needs_review', 'non_compliant', 'not_applicable'] as const;
+const STATUSES = ['all', 'verified', 'needs_evidence', 'awaiting_review', 'failing', 'in_progress', 'not_started', 'not_applicable'] as const;
 
 const STATUS_COLORS: Record<string, string> = {
-  implemented: colors.teal,
-  in_progress: colors.amber,
-  needs_review: colors.accent,
-  non_compliant: colors.red,
-  not_applicable: colors.slateRule,
+  verified: colors.emerald,
+  needs_evidence: colors.amber,
+  awaiting_review: colors.accent,
+  failing: colors.red,
+  in_progress: '#E2B66B',
   not_started: colors.borderStrong,
+  not_applicable: colors.slateRule,
 };
 
 export default function FrameworkControls(){
@@ -37,6 +41,21 @@ export default function FrameworkControls(){
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [packSheetOpen, setPackSheetOpen] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<'pdf' | 'csv' | null>(null);
+  const [scopeOpen, setScopeOpen] = useState(false);
+  const [reportFormat, setReportFormat] = useState<'pdf' | 'csv' | null>(null);
+  const exportReport = async (format: 'pdf' | 'csv') => {
+    if (!org?.orgId || !frameworkId) return;
+    setReportFormat(format);
+    try {
+      await shareAuditReport({ orgId: org.orgId, orgName: org.org?.name ?? 'Workspace', frameworkId, generatedBy: org.profile?.full_name || org.profile?.email || 'AEGIS user', format });
+      await qc.invalidateQueries({ queryKey: ['activity'] });
+    } catch (e: any) {
+      Alert.alert('Report failed', e?.message ?? 'Could not build the readiness report.');
+    } finally {
+      setReportFormat(null);
+    }
+  };
+  const isAdmin = ['super_admin', 'org_admin', 'grc_analyst'].includes(org?.role ?? '');
 
   const exportPack = async (format: 'pdf' | 'csv') => {
     if (!org?.orgId || !frameworkId) return;
@@ -64,20 +83,19 @@ export default function FrameworkControls(){
   });
 
   const all = data?.controls ?? [];
-  const applicable = all.filter(c => c.status !== 'not_applicable');
-  const score = applicable.length
-    ? Math.round((applicable.filter(c => c.status === 'implemented').length / applicable.length) * 100)
-    : 0;
+  const applicable = all.filter(c => c.readiness !== 'not_applicable');
+  const verified = applicable.filter(c => c.readiness === 'verified').length;
+  const score = applicable.length ? Math.round((verified / applicable.length) * 100) : 0;
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: all.length };
-    STATUSES.slice(1).forEach(s => { map[s] = all.filter(c => c.status === s).length; });
+    STATUSES.slice(1).forEach(s => { map[s] = all.filter(c => c.readiness === s).length; });
     return map;
   }, [all]);
 
   const q = search.trim().toLowerCase();
   const shown = all.filter(c => {
-    if (filter !== 'all' && c.status !== filter) return false;
+    if (filter !== 'all' && c.readiness !== filter) return false;
     if (!q) return true;
     return [c.controlCode, c.title, c.category, c.ownerName, c.description]
       .some(v => String(v ?? '').toLowerCase().includes(q));
@@ -145,13 +163,16 @@ export default function FrameworkControls(){
               <ChevronLeft size={18} strokeWidth={1.75} color={colors.navy} />
               <Text style={{ color: colors.navy, fontFamily: fontFamilies.sansSemiBold, fontSize: 14 }}>Frameworks</Text>
             </Pressable>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+            {isAdmin ? <PressableButton title="Scope" size="sm" variant="secondary" onPress={() => setScopeOpen(true)} /> : null}
             <PressableButton
-              title="Export evidence pack"
+              title="Export"
               size="sm"
               variant="secondary"
               icon={<Download size={14} strokeWidth={1.75} color={colors.navy} />}
               onPress={() => setPackSheetOpen(true)}
             />
+            </View>
           </View>
           <Text style={{ fontFamily: fontFamilies.displaySemiBold, fontSize: 24, lineHeight: 30, color: colors.navy }} numberOfLines={2}>{data?.framework?.name ?? 'Framework'}</Text>
           <View style={{ flexDirection:'row', alignItems:'center', gap:10 }}>
@@ -164,7 +185,7 @@ export default function FrameworkControls(){
             </View>
             <Text style={{ fontFamily: fontFamilies.monoSemiBold, fontSize: 13, color: colors.navy, ...tabularNums }}>{score}%</Text>
           </View>
-          <Text style={{ fontSize:12, color: colors.textMuted, fontFamily: fontFamilies.mono, ...tabularNums }}>{applicable.length} applicable controls · {counts.not_applicable ?? 0} not applicable</Text>
+          <Text style={{ fontSize:12, color: colors.textMuted, fontFamily: fontFamilies.mono, ...tabularNums }}>{verified} of {applicable.length} applicable controls verified with evidence · {counts.not_applicable ?? 0} not applicable</Text>
 
           <TextInput
             value={search} onChangeText={setSearch}
@@ -177,7 +198,7 @@ export default function FrameworkControls(){
               <Pressable key={s} onPress={()=> setFilter(s)}
                 style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal:12, borderRadius: radius.control, borderWidth:1, borderColor: filter===s? colors.navy: colors.border, backgroundColor: filter===s? colors.navy: colors.white }}>
                 <Text style={{ fontSize:12, fontWeight:'600', color: filter===s? 'white': colors.textMuted }}>
-                  {s==='all' ? `All (${counts.all ?? 0})` : `${controlLabel(s)} (${counts[s] ?? 0})`}
+                  {s==='all' ? `All (${counts.all ?? 0})` : `${READINESS_LABEL[s]} (${counts[s] ?? 0})`}
                 </Text>
               </Pressable>
             ))}
@@ -200,7 +221,7 @@ export default function FrameworkControls(){
                 {row.item.evidenceCount ? ` · ${row.item.evidenceCount} evidence` : ''}
               </Text>
             </View>
-            <Badge label={controlLabel(row.item.status)} tone={controlTone(row.item.status)} />
+            <Badge label={READINESS_LABEL[row.item.readiness as Readiness]} tone={toTone(READINESS_TONE[row.item.readiness as Readiness])} />
             <ChevronRight size={16} strokeWidth={1.75} color={colors.textMuted} />
           </View>
         </Pressable>
@@ -223,9 +244,18 @@ export default function FrameworkControls(){
     <BottomSheet
       visible={packSheetOpen}
       onClose={() => (exportingFormat ? null : setPackSheetOpen(false))}
-      title="Export Evidence Pack"
+      title="Export for auditors"
     >
       <View style={{ gap: spacing.md }}>
+        <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 14, color: colors.navy }}>Auditor readiness report</Text>
+        <Text style={{ fontFamily: fontFamilies.sans, fontSize: 13, color: colors.inkSecondary, lineHeight: 19 }}>
+          Scope and exclusions with reasons, the verified score, every control with owner, evidence, reviewers and check results, registers for DPDP / CERT-In, and a SHA-256 fingerprint recorded in your audit log.
+        </Text>
+        <PressableButton title={reportFormat === 'pdf' ? 'Building report…' : 'Readiness report (PDF)'} loading={reportFormat === 'pdf'}
+          disabled={!!reportFormat || !!exportingFormat} onPress={() => exportReport('pdf')} />
+        <PressableButton title={reportFormat === 'csv' ? 'Building matrix…' : 'Control matrix (CSV)'} variant="secondary" loading={reportFormat === 'csv'}
+          disabled={!!reportFormat || !!exportingFormat} onPress={() => exportReport('csv')} />
+        <Text style={{ fontFamily: fontFamilies.sansSemiBold, fontSize: 14, color: colors.navy, marginTop: spacing.sm }}>Evidence pack</Text>
         <Text style={{ fontFamily: fontFamilies.sans, fontSize: 13, color: colors.inkSecondary, lineHeight: 19 }}>
           Generates an auditor-ready package for {data?.framework?.name ?? 'this framework'} (<Text style={{ fontFamily: fontFamilies.mono, ...tabularNums }}>{all.length}</Text> controls) with check results, rule versions, captured timestamps, sources, targets, SHA-256 hashes, evidence IDs, an auditor hash-verification guide, and a "Not checked automatically" section.
         </Text>
@@ -246,6 +276,9 @@ export default function FrameworkControls(){
         />
       </View>
     </BottomSheet>
+    {isAdmin && org?.orgId && frameworkId ? (
+      <ScopeSheet visible={scopeOpen} onClose={() => setScopeOpen(false)} orgId={org.orgId} frameworkId={frameworkId} />
+    ) : null}
     </>
   );
 }

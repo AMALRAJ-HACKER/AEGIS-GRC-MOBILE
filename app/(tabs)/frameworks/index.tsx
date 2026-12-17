@@ -346,6 +346,9 @@ export default function Frameworks() {
                       <Text style={{ color: colors.inkMuted, fontSize: 12, marginTop: 2 }}>
                         {item.category ?? 'Framework'}{item.version ? ` · v${String(item.version).replace(/^v/i, '')}` : ''} · {item.controlCount ?? item.applicable ?? 0} controls
                       </Text>
+                      <Text style={{ color: item.supportLevel === 'core' || item.support_level === 'core' ? colors.emerald : colors.inkMuted, fontSize: 11, marginTop: 2, fontFamily: fontFamilies.monoMedium }}>
+                        {item.supportLevel === 'core' || item.support_level === 'core' ? 'FULLY SUPPORTED' : 'PREVIEW — CONTROL LIST ONLY'}
+                      </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       {isActivated ? (
